@@ -16,6 +16,7 @@ struct UpPage {
   @StorageProp('thCardAlt') cardAlt: string = '#FF1F2A24';
   @StorageProp('thText') text: string = '#FFE9F3ED';
   @StorageProp('thSub') sub: string = '#FF85988D';
+  @StorageProp('thBorder') thBorder: string = '#FF26332C';
   @StorageProp('thDanger') danger: string = '#FFFF6B6B';
 
   @State mid: string = '';
@@ -75,6 +76,11 @@ struct UpPage {
 
   onPageShow(): void {
     void this.enterEdgeToEdge();
+  }
+
+  // 从投稿页再进入视频详情时先恢复系统栏，否则新页面会继承全屏布局并顶到状态栏上
+  onPageHide(): void {
+    void this.leaveEdgeToEdge();
   }
 
   async aboutToAppear(): Promise<void> {
@@ -211,52 +217,58 @@ struct UpPage {
     Row({ space: 12 }) {
       Stack() {
         Image(item.pic)
-          .width(128)
-          .height(80)
-          .borderRadius(8)
+          .width(132)
+          .height(84)
+          .borderRadius(14)
           .objectFit(ImageFit.Cover)
           .backgroundColor(this.cardAlt)
         Text(item.duration)
           .fontSize(10)
+          .fontWeight(FontWeight.Medium)
           .fontColor('#FFFFFFFF')
-          .backgroundColor('#B3000000')
-          .borderRadius(4)
-          .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-          .position({ right: 5, bottom: 5 })
+          .backgroundColor('#99000000')
+          .borderRadius(6)
+          .padding({ left: 6, right: 6, top: 3, bottom: 3 })
+          .position({ right: 6, bottom: 6 })
       }
-      .width(128)
-      .height(80)
+      .width(132)
+      .height(84)
 
-      Column({ space: 7 }) {
+      Column({ space: 6 }) {
         Text(item.title)
-          .fontSize(14)
+          .fontSize(15)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.text)
+          .lineHeight(20)
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
         Text(item.pubdate > 0 ? `${formatPublishDate(item.pubdate)} · ${this.name}` : this.name)
-          .fontSize(11)
+          .fontSize(12)
           .fontColor(this.sub)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
-        Row({ space: 5 }) {
-          Circle({ width: 4, height: 4 })
-            .fill(this.primary)
-          Text(`${this.formatPlay(item.play)} 播放`)
+        Row({ space: 4 }) {
+          SymbolGlyph($r('sys.symbol.play_fill'))
             .fontSize(11)
+            .fontColor([this.primary])
+          Text(`${this.formatPlay(item.play)} 播放`)
+            .fontSize(12)
             .fontColor(this.primary)
         }
+        .alignItems(VerticalAlign.Center)
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
     }
     .width('100%')
-    .padding(10)
+    .padding(12)
     .backgroundColor(this.card)
-    .borderRadius(14)
+    .borderRadius(20)
+    .border({ width: 1, color: this.thBorder })
     .margin({ top: 5, bottom: 5 })
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.97 })
     .onClick((): void => {
       router.pushUrl({ url: 'pages/VideoPage', params: { bvid: item.bvid } });
     })
@@ -286,48 +298,52 @@ struct UpPage {
         .height(40)
         .borderRadius(20)
         .backgroundColor(this.card)
+        .border({ width: 1, color: this.thBorder })
+        .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.92 })
         .onClick((): void => {
           router.back();
         })
 
-        Column({ space: 2 }) {
+        Column({ space: 3 }) {
           Text(this.name)
-            .fontSize(16)
+            .fontSize(17)
             .fontWeight(FontWeight.Bold)
             .fontColor(this.text)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
           Text('投稿视频')
-            .fontSize(11)
+            .fontSize(12)
             .fontColor(this.sub)
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
 
-        Button(this.followBusy ? '处理中' : (this.followed ? '已关注' : '关注'))
-          .height(34)
+        Button(this.followBusy ? '处理中' : (this.followed ? '已关注' : '关注'), { type: ButtonType.Capsule })
+          .height(36)
           .fontSize(13)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.followed ? this.sub : '#FF09100C')
           .backgroundColor(this.followed ? this.cardAlt : this.primary)
-          .borderRadius(17)
-          .padding({ left: 12, right: 12 })
+          .border({ width: 1, color: this.followed ? this.thBorder : Color.Transparent })
+          .padding({ left: 14, right: 14 })
           .enabled(!this.followBusy)
           .opacity(this.followBusy ? 0.6 : 1)
+          .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.95 })
           .onClick((): void => {
             void this.toggleFollow();
           })
 
-        Button(this.blockBusy ? '处理中' : (this.blocked ? '已拉黑' : '拉黑'))
-          .height(34)
+        Button(this.blockBusy ? '处理中' : (this.blocked ? '已拉黑' : '拉黑'), { type: ButtonType.Capsule })
+          .height(36)
           .fontSize(13)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.blocked ? this.sub : this.danger)
           .backgroundColor(this.blocked ? this.cardAlt : withAlpha(this.danger, '26'))
-          .borderRadius(17)
-          .padding({ left: 12, right: 12 })
+          .border({ width: 1, color: this.blocked ? this.thBorder : withAlpha(this.danger, '33') })
+          .padding({ left: 14, right: 14 })
           .enabled(!this.blockBusy)
           .opacity(this.blockBusy ? 0.6 : 1)
+          .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.95 })
           .onClick((): void => {
             void this.toggleBlock();
           })
@@ -356,13 +372,13 @@ struct UpPage {
               .fontColor(this.danger)
               .textAlign(TextAlign.Center)
               .padding({ left: 24, right: 24 })
-            Button('重试')
+            Button('重试', { type: ButtonType.Capsule })
               .fontSize(13)
               .fontColor('#FF09100C')
               .backgroundColor(this.primary)
-              .borderRadius(16)
-              .height(34)
-              .padding({ left: 20, right: 20 })
+              .height(38)
+              .padding({ left: 22, right: 22 })
+              .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.95 })
               .onClick((): void => {
                 void this.load(true);
               })
@@ -411,14 +427,15 @@ struct UpPage {
               .justifyContent(FlexAlign.Center)
               .padding({ top: 12, bottom: 18 + this.bottomInset })
             } else if (this.hasMore) {
-              Button('加载更多')
+              Button('加载更多', { type: ButtonType.Capsule })
                 .width('100%')
-                .height(40)
+                .height(42)
                 .fontSize(13)
                 .fontColor(this.primary)
                 .backgroundColor(this.card)
-                .borderRadius(12)
+                .border({ width: 1, color: this.thBorder })
                 .margin({ top: 6, bottom: 18 + this.bottomInset })
+                .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.98 })
                 .onClick((): void => {
                   void this.load(false);
                 })

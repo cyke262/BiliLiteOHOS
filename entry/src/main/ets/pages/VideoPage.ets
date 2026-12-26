@@ -46,6 +46,7 @@ struct VideoPage {
   @StorageProp('thCardAlt') cardAlt: string = '#FF1F2A24';
   @StorageProp('thText') text: string = '#FFE9F3ED';
   @StorageProp('thSub') sub: string = '#FF85988D';
+  @StorageProp('thBorder') thBorder: string = '#FF26332C';
   @StorageProp('thDanger') danger: string = '#FFFF6B6B';
 
   @State bvid: string = '';
@@ -1152,8 +1153,9 @@ struct VideoPage {
               .alignItems(HorizontalAlign.Start)
               .justifyContent(FlexAlign.Center)
               .backgroundColor(index === this.partIndex ? this.soft : this.cardAlt)
-              .borderRadius(10)
+              .borderRadius(12)
               .border({ width: index === this.partIndex ? 1 : 0, color: this.primary })
+              .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
               .onClick((): void => {
                 this.selectPart(index);
               })
@@ -1173,7 +1175,8 @@ struct VideoPage {
     .width('100%')
     .padding(12)
     .backgroundColor(this.card)
-    .borderRadius(14)
+    .borderRadius(20)
+    .border({ width: 1, color: this.thBorder })
   }
 
   @Builder
@@ -1185,9 +1188,9 @@ struct VideoPage {
             .fontSize(10)
             .fontWeight(FontWeight.Medium)
             .fontColor('#FF09100C')
-            .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+            .padding({ left: 7, right: 7, top: 3, bottom: 3 })
             .backgroundColor(this.primary)
-            .borderRadius(6)
+            .borderRadius(8)
 
           Text(this.seasonTitleText())
             .fontSize(14)
@@ -1291,7 +1294,8 @@ struct VideoPage {
       .width('100%')
       .padding(12)
       .backgroundColor(this.card)
-      .borderRadius(14)
+      .borderRadius(20)
+      .border({ width: 1, color: this.thBorder })
     }
   }
 
@@ -1299,7 +1303,7 @@ struct VideoPage {
   infoCard() {
     Column({ space: 10 }) {
       Text(this.detail?.title ?? '')
-        .fontSize(17)
+        .fontSize(18)
         .fontWeight(FontWeight.Bold)
         .fontColor(this.text)
         .width('100%')
@@ -1307,77 +1311,79 @@ struct VideoPage {
         Row({ space: 10 }) {
           if ((this.detail?.ownerFace ?? '').length > 0) {
             Image(this.detail?.ownerFace ?? '')
-              .width(36)
-              .height(36)
-              .borderRadius(18)
+              .width(40)
+              .height(40)
+              .borderRadius(20)
               .objectFit(ImageFit.Cover)
               .backgroundColor(this.card)
           } else {
             Stack() {
-              PersonIcon({ tint: this.sub, iconSize: 20 })
+              PersonIcon({ tint: this.sub, iconSize: 22 })
             }
-            .width(36)
-            .height(36)
-            .borderRadius(18)
+            .width(40)
+            .height(40)
+            .borderRadius(20)
             .backgroundColor(this.card)
           }
 
-          Column({ space: 2 }) {
+          Column({ space: 3 }) {
             Text(this.detail?.ownerName ?? '')
-              .fontSize(13)
+              .fontSize(14)
               .fontWeight(FontWeight.Medium)
               .fontColor(this.text)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .width('100%')
             Text('查看 TA 的投稿')
-              .fontSize(10)
+              .fontSize(11)
               .fontColor(this.sub)
               .width('100%')
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
 
-          ChevronRightIcon({ tint: this.sub, iconSize: 14 })
+          ChevronRightIcon({ tint: this.sub, iconSize: 15 })
         }
         .layoutWeight(1)
         .alignItems(VerticalAlign.Center)
+        .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
         .onClick((): void => {
           this.openOwnerPage();
         })
 
-        Button(this.followBusy ? '处理中' : (this.followed ? '已关注' : '关注'))
-          .height(30)
+        Button(this.followBusy ? '处理中' : (this.followed ? '已关注' : '关注'), { type: ButtonType.Capsule })
+          .height(34)
           .fontSize(12)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.followed ? this.sub : '#FF09100C')
           .backgroundColor(this.followed ? this.card : this.primary)
-          .borderRadius(15)
+          .border({ width: 1, color: this.followed ? this.thBorder : Color.Transparent })
           .padding({ left: 14, right: 14 })
           .enabled(!this.followBusy)
           .opacity(this.followBusy ? 0.6 : 1)
+          .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.95 })
           .onClick((): void => {
             void this.toggleFollow();
           })
       }
       .width('100%')
-      .padding({ left: 8, right: 8, top: 8, bottom: 8 })
+      .padding({ left: 10, right: 10, top: 9, bottom: 9 })
       .backgroundColor(this.cardAlt)
-      .borderRadius(12)
+      .borderRadius(16)
       .alignItems(VerticalAlign.Center)
 
       Row({ space: 5 }) {
         if ((this.detail?.pubdate ?? 0) > 0) {
           ClockIcon({ tint: this.sub, iconSize: 13 })
           Text(`发布于 ${formatPublishDateTime(this.detail?.pubdate ?? 0)}`)
-            .fontSize(11)
+            .fontSize(12)
             .fontColor(this.sub)
           Text('·')
-            .fontSize(11)
+            .fontSize(12)
             .fontColor(this.sub)
         }
         Text(this.bvid)
-          .fontSize(11)
+          .fontSize(12)
           .fontColor(this.sub)
       }
       .width('100%')
@@ -1386,7 +1392,8 @@ struct VideoPage {
     .width('100%')
     .padding(14)
     .backgroundColor(this.card)
-    .borderRadius(14)
+    .borderRadius(20)
+    .border({ width: 1, color: this.thBorder })
     .alignItems(HorizontalAlign.Start)
   }
 
@@ -1429,12 +1436,13 @@ struct VideoPage {
           .fontColor('#FFFFFFFF')
           .textAlign(TextAlign.Center)
           .padding({ left: 16, right: 16 })
-        Button('重试')
+        Button('重试', { type: ButtonType.Capsule })
           .fontSize(13)
           .fontColor('#FF09100C')
           .backgroundColor(this.primary)
-          .borderRadius(16)
-          .padding({ left: 18, right: 18 })
+          .height(38)
+          .padding({ left: 22, right: 22 })
+          .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.95 })
           .onClick((): void => {
             void this.loadVideo();
           })
@@ -1751,6 +1759,8 @@ struct VideoPage {
             .height(40)
             .borderRadius(20)
             .backgroundColor(this.card)
+            .border({ width: 1, color: this.thBorder })
+            .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.92 })
             .onClick((): void => {
               router.back();
             })
@@ -1777,7 +1787,9 @@ struct VideoPage {
             .height(40)
             .borderRadius(20)
             .backgroundColor(this.blocked ? this.cardAlt : this.card)
+            .border({ width: 1, color: this.thBorder })
             .opacity(this.blockBusy ? 0.7 : 1)
+            .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.92 })
             .onClick((): void => {
               void this.blockOwner();
             })
@@ -1793,7 +1805,7 @@ struct VideoPage {
           .backgroundColor('#FF000000')
 
           Scroll() {
-            Column({ space: 10 }) {
+            Column({ space: 12 }) {
               this.seasonCard()
               if (this.parts.length > 1) {
                 this.partPicker()
@@ -1801,7 +1813,7 @@ struct VideoPage {
               this.infoCard()
             }
             .width('100%')
-            .padding({ left: 16, right: 16, top: 12, bottom: 24 })
+            .padding({ left: 16, right: 16, top: 12, bottom: 32 })
           }
           .width('100%')
           .layoutWeight(1)

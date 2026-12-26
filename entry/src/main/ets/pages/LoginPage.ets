@@ -93,6 +93,70 @@ struct LoginPage {
     }
   }
 
+  @Builder
+  segmentedTab(label: string, active: boolean, onSelect: () => void) {
+    Button(label, { type: ButtonType.Capsule })
+      .layoutWeight(1)
+      .height(34)
+      .fontSize(13)
+      .fontWeight(FontWeight.Medium)
+      .fontColor(active ? '#FF09100C' : this.sub)
+      .backgroundColor(active ? this.primary : Color.Transparent)
+      .borderRadius(16)
+      .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
+      .onClick((): void => {
+        onSelect();
+      })
+  }
+
+  @Builder
+  loggedInCard() {
+    Column({ space: 10 }) {
+      Stack() {
+        Circle({ width: 72, height: 72 })
+          .fill(this.soft)
+        Text(this.loggedUser.substring(0, 1))
+          .fontSize(30)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.primary)
+      }
+      .width(72)
+      .height(72)
+      .margin({ bottom: 4 })
+
+      Text(this.loggedUser)
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.text)
+      Text('已登录 B 站账号')
+        .fontSize(12)
+        .fontColor(this.sub)
+
+      Button('退出登录', { type: ButtonType.Capsule })
+        .height(40)
+        .fontSize(14)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.sub)
+        .backgroundColor(this.cardAlt)
+        .border({ width: 1, color: this.thBorder })
+        .padding({ left: 26, right: 26 })
+        .margin({ top: 8 })
+        .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.95 })
+        .onClick((): void => {
+          void Session.logout().then((): void => {
+            this.loggedUser = '';
+            this.cookieInput = '';
+            this.status = '已退出登录';
+          });
+        })
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 26, bottom: 24 })
+    .backgroundColor(this.card)
+    .borderRadius(22)
+    .border({ width: 1, color: this.thBorder })
+  }
+
   build() {
     Column() {
       Row({ space: 10 }) {
@@ -103,11 +167,13 @@ struct LoginPage {
         .height(40)
         .borderRadius(20)
         .backgroundColor(this.card)
+        .border({ width: 1, color: this.thBorder })
+        .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.92 })
         .onClick((): void => {
           router.back();
         })
         Text('登录')
-          .fontSize(18)
+          .fontSize(22)
           .fontWeight(FontWeight.Bold)
           .fontColor(this.text)
       }
@@ -116,120 +182,82 @@ struct LoginPage {
 
       if (this.loggedUser.length > 0) {
         Column() {
-          Column({ space: 16 }) {
-            Stack() {
-              Circle({ width: 64, height: 64 }).fill(this.soft)
-              Text(this.loggedUser.substring(0, 1))
-                .fontSize(28)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(this.primary)
-            }
-            .width(64)
-            .height(64)
-
-            Text(`当前已登录：${this.loggedUser}`)
-              .fontSize(16)
-              .fontColor(this.text)
-            Button('退出登录')
-              .fontSize(14)
-              .fontColor(this.sub)
-              .backgroundColor(this.cardAlt)
-              .height(40)
-              .borderRadius(20)
-              .padding({ left: 24, right: 24 })
-              .onClick((): void => {
-                void Session.logout().then((): void => {
-                  this.loggedUser = '';
-                  this.cookieInput = '';
-                  this.status = '已退出登录';
-                });
-              })
-          }
-          .width('100%')
-          .padding(20)
-          .backgroundColor(this.card)
-          .borderRadius(14)
+          this.loggedInCard()
         }
         .width('100%')
-        .padding({ left: 16, right: 16, top: 12 })
+        .padding({ left: 16, right: 16, top: 8 })
       } else {
-        Row({ space: 8 }) {
-          Button('网页扫码登录')
-            .layoutWeight(1)
-            .height(40)
-            .fontSize(13)
-            .fontColor(this.showWebLogin ? '#FF09100C' : this.sub)
-            .backgroundColor(this.showWebLogin ? this.primary : this.card)
-            .borderRadius(12)
-            .onClick((): void => {
+        Column({ space: 12 }) {
+          Row({ space: 4 }) {
+            this.segmentedTab('网页扫码登录', this.showWebLogin, (): void => {
               this.showWebLogin = true;
             })
-          Button('粘贴 Cookie')
-            .layoutWeight(1)
-            .height(40)
-            .fontSize(13)
-            .fontColor(!this.showWebLogin ? '#FF09100C' : this.sub)
-            .backgroundColor(!this.showWebLogin ? this.primary : this.card)
-            .borderRadius(12)
-            .onClick((): void => {
+            this.segmentedTab('粘贴 Cookie', !this.showWebLogin, (): void => {
               this.showWebLogin = false;
             })
-        }
-        .width('100%')
-        .padding({ left: 16, right: 16, top: 10 })
+          }
+          .width('100%')
+          .padding(4)
+          .backgroundColor(this.card)
+          .borderRadius(20)
+          .border({ width: 1, color: this.thBorder })
 
-        if (this.status.length > 0) {
-          Text(this.status)
-            .fontSize(12)
-            .fontColor(this.primary)
-            .padding({ left: 16, right: 16, top: 10 })
-            .width('100%')
-        }
+          if (this.status.length > 0) {
+            Text(this.status)
+              .fontSize(12)
+              .fontColor(this.primary)
+              .backgroundColor(this.soft)
+              .borderRadius(12)
+              .padding({ left: 12, right: 12, top: 9, bottom: 9 })
+              .width('100%')
+          }
 
-        if (this.showWebLogin) {
-          Column({ space: 8 }) {
+          if (this.showWebLogin) {
             Text('在下方网页扫码或账号登录，成功后自动保存登录态')
               .fontSize(12)
               .fontColor(this.sub)
               .width('100%')
-            Web({
-              src: 'https://passport.bilibili.com/login',
-              controller: this.controller
-            })
-              .layoutWeight(1)
-              .width('100%')
-              .backgroundColor(this.bg)
-          }
-          .layoutWeight(1)
-          .width('100%')
-          .padding({ left: 16, right: 16, top: 10, bottom: 12 })
-        } else {
-          Column({ space: 12 }) {
+            Column() {
+              Web({
+                src: 'https://passport.bilibili.com/login',
+                controller: this.controller
+              })
+                .width('100%')
+                .height('100%')
+                .backgroundColor(this.bg)
+            }
+            .width('100%')
+            .layoutWeight(1)
+            .borderRadius(18)
+            .clip(true)
+            .border({ width: 1, color: this.thBorder })
+          } else {
             Text('粘贴浏览器中的完整 Cookie（需包含 SESSDATA）')
               .fontSize(12)
               .fontColor(this.sub)
               .width('100%')
             TextArea({ placeholder: 'SESSDATA=xxx; bili_jct=xxx; DedeUserID=xxx', text: this.cookieInput })
               .width('100%')
-              .height(180)
+              .height(190)
               .fontSize(13)
               .fontColor(this.text)
               .placeholderColor(this.sub)
               .backgroundColor(this.inputBg)
               .border({ width: 1, color: this.thBorder })
-              .borderRadius(12)
-              .padding(12)
+              .borderRadius(16)
+              .padding(14)
               .onChange((value: string): void => {
                 this.cookieInput = value;
               })
-            Button('保存并登录')
+            Button('保存并登录', { type: ButtonType.Capsule })
               .width('100%')
-              .height(44)
-              .fontSize(14)
+              .height(46)
+              .fontSize(15)
               .fontWeight(FontWeight.Medium)
               .fontColor('#FF09100C')
               .backgroundColor(this.primary)
-              .borderRadius(12)
+              .margin({ top: 4 })
+              .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.97 })
               .onClick((): void => {
                 if (this.cookieInput.trim().length === 0) {
                   this.status = '请先粘贴 Cookie';
@@ -238,11 +266,11 @@ struct LoginPage {
                 void this.applyCookie(this.cookieInput);
               })
           }
-          .width('100%')
-          .padding({ left: 16, right: 16, top: 14 })
         }
+        .width('100%')
+        .layoutWeight(1)
+        .padding({ left: 16, right: 16, top: 12, bottom: 12 })
       }
-      Blank()
     }
     .width('100%')
     .height('100%')

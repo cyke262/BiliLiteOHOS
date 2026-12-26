@@ -4,7 +4,8 @@ import { Session } from '../common/Session';
 import { Theme } from '../common/Theme';
 import { Blacklist } from '../common/Blacklist';
 import { formatCount, formatPublishDate } from '../common/Formatters';
-import { ChevronRightIcon, SearchIcon } from '../common/AppIcons';
+import { ChevronRightIcon } from '../common/AppIcons';
+import { glassSurface } from '../common/Material';
 
 @Component
 export struct SearchTab {
@@ -18,6 +19,9 @@ export struct SearchTab {
   @StorageProp('thSub') sub: string = '#FF85988D';
   @StorageProp('thBorder') thBorder: string = '#FF26332C';
   @StorageProp('thDanger') danger: string = '#FFFF6B6B';
+  @StorageProp('thDark') dark: boolean = true;
+  @StorageProp('homeTopInset') topInset: number = 0;
+  @StorageProp('homeBottomInset') bottomInset: number = 0;
 
   @State keyword: string = '';
   @State tab: number = 0;
@@ -179,60 +183,64 @@ export struct SearchTab {
 
   @Builder
   itemView(item: VideoItem) {
-    Column({ space: 9 }) {
-      Row({ space: 12 }) {
-        Stack() {
-          Image(item.pic)
-            .width(128)
-            .height(80)
-            .borderRadius(8)
-            .objectFit(ImageFit.Cover)
-            .backgroundColor(this.cardAlt)
-          Text(item.duration)
-            .fontSize(10)
-            .fontColor('#FFFFFFFF')
-            .backgroundColor('#B3000000')
-            .borderRadius(4)
-            .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-            .position({ right: 5, bottom: 5 })
-        }
-        .width(128)
-        .height(80)
-
-        Column({ space: 7 }) {
-          Text(item.title)
-            .fontSize(14)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(this.text)
-            .maxLines(2)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .align(Alignment.Start)
-            .width('100%')
-
-          Text(item.pubdate > 0 ? `${formatPublishDate(item.pubdate)} · ${item.author}` : item.author)
-            .fontSize(11)
-            .fontColor(this.sub)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .width('100%')
-
-          Row({ space: 5 }) {
-            Circle({ width: 4, height: 4 }).fill(this.primary)
-            Text(`${this.formatPlay(item.play)} 播放`)
-              .fontSize(11)
-              .fontColor(this.primary)
-          }
-        }
-        .layoutWeight(1)
-        .alignItems(HorizontalAlign.Start)
+    Row({ space: 12 }) {
+      Stack() {
+        Image(item.pic)
+          .width(134)
+          .height(86)
+          .borderRadius(14)
+          .objectFit(ImageFit.Cover)
+          .backgroundColor(this.cardAlt)
+        Text(item.duration)
+          .fontSize(10)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#FFFFFFFF')
+          .backgroundColor('#99000000')
+          .borderRadius(6)
+          .padding({ left: 6, right: 6, top: 3, bottom: 3 })
+          .position({ right: 6, bottom: 6 })
       }
-      .width('100%')
+      .width(134)
+      .height(86)
+
+      Column({ space: 6 }) {
+        Text(item.title)
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.text)
+          .lineHeight(20)
+          .maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .align(Alignment.Start)
+          .width('100%')
+
+        Text(item.pubdate > 0 ? `${formatPublishDate(item.pubdate)} · ${item.author}` : item.author)
+          .fontSize(12)
+          .fontColor(this.sub)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%')
+
+        Row({ space: 4 }) {
+          SymbolGlyph($r('sys.symbol.play_fill'))
+            .fontSize(11)
+            .fontColor([this.primary])
+          Text(`${this.formatPlay(item.play)} 播放`)
+            .fontSize(12)
+            .fontColor(this.primary)
+        }
+        .alignItems(VerticalAlign.Center)
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
     }
     .width('100%')
-    .padding(10)
+    .padding(12)
     .backgroundColor(this.card)
-    .borderRadius(14)
+    .borderRadius(20)
+    .border({ width: 1, color: this.thBorder })
     .margin({ top: 5, bottom: 5 })
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.97 })
     .onClick((): void => {
       router.pushUrl({ url: 'pages/VideoPage', params: { bvid: item.bvid } });
     })
@@ -240,18 +248,18 @@ export struct SearchTab {
 
   @Builder
   userView(user: UpUser) {
-    Row({ space: 12 }) {
+    Row({ space: 13 }) {
       Image(user.face)
-        .width(60)
-        .height(60)
-        .borderRadius(30)
+        .width(62)
+        .height(62)
+        .borderRadius(31)
         .objectFit(ImageFit.Cover)
         .backgroundColor(this.cardAlt)
 
-      Column({ space: 5 }) {
+      Column({ space: 4 }) {
         Row({ space: 6 }) {
           Text(user.name)
-            .fontSize(14)
+            .fontSize(15)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.text)
             .maxLines(1)
@@ -260,32 +268,31 @@ export struct SearchTab {
 
           if (user.verify.length > 0) {
             Text('认证')
-              .fontSize(9)
+              .fontSize(10)
               .fontWeight(FontWeight.Medium)
               .fontColor(this.primary)
               .backgroundColor(this.soft)
-              .borderRadius(4)
-              .padding({ left: 4, right: 4, top: 2, bottom: 2 })
+              .borderRadius(8)
+              .padding({ left: 6, right: 6, top: 2, bottom: 2 })
           }
         }
         .width('100%')
         .alignItems(VerticalAlign.Center)
 
         Text(user.sign.length > 0 ? user.sign : '这个人很神秘，什么都没写')
-          .fontSize(11)
+          .fontSize(12)
           .fontColor(this.sub)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
 
-        Row({ space: 6 }) {
+        Row({ space: 10 }) {
           Text(`${formatCount(user.fans)} 粉丝`)
-            .fontSize(11)
+            .fontSize(12)
             .fontColor(this.primary)
-          Circle({ width: 3, height: 3 }).fill(this.sub)
           Text(`${formatCount(user.videos)} 投稿`)
-            .fontSize(11)
-            .fontColor(this.primary)
+            .fontSize(12)
+            .fontColor(this.sub)
         }
         .width('100%')
         .alignItems(VerticalAlign.Center)
@@ -296,11 +303,13 @@ export struct SearchTab {
       ChevronRightIcon({ tint: this.sub, iconSize: 16 })
     }
     .width('100%')
-    .padding(10)
+    .padding(14)
     .backgroundColor(this.card)
-    .borderRadius(14)
+    .borderRadius(20)
+    .border({ width: 1, color: this.thBorder })
     .margin({ top: 5, bottom: 5 })
     .alignItems(VerticalAlign.Center)
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.97 })
     .onClick((): void => {
       router.pushUrl({ url: 'pages/UpPage', params: { mid: user.mid, name: user.name } });
     })
@@ -308,55 +317,129 @@ export struct SearchTab {
 
   @Builder
   emptyView() {
-    Column({ space: 12 }) {
+    Column({ space: 10 }) {
       Stack() {
-        Column()
-          .width(72)
-          .height(72)
-          .borderRadius(36)
-          .backgroundColor(this.soft)
-        SearchIcon({ tint: this.primary, iconSize: 38 })
+        Circle({ width: 92, height: 92 })
+          .fill(this.soft)
+        SymbolGlyph($r('sys.symbol.magnifyingglass'))
+          .fontSize(38)
+          .fontColor([this.primary])
       }
-      .width(72)
-      .height(72)
+      .width(92)
+      .height(92)
+      .margin({ bottom: 6 })
 
       Text('找点视频看看')
-        .fontSize(16)
+        .fontSize(17)
         .fontWeight(FontWeight.Medium)
         .fontColor(this.text)
       Text('输入关键词或 BV 号，直接开始播放')
-        .fontSize(12)
+        .fontSize(13)
         .fontColor(this.sub)
         .textAlign(TextAlign.Center)
     }
     .width('100%')
-    .padding({ top: 110 })
+    .padding({ top: 96 })
   }
 
   @Builder
   noResultView() {
     Column({ space: 10 }) {
       Stack() {
-        Column()
-          .width(60)
-          .height(60)
-          .borderRadius(30)
-          .backgroundColor(this.soft)
-        SearchIcon({ tint: this.primary, iconSize: 30 })
+        Circle({ width: 76, height: 76 })
+          .fill(this.soft)
+        SymbolGlyph($r('sys.symbol.magnifyingglass'))
+          .fontSize(30)
+          .fontColor([this.primary])
       }
-      .width(60)
-      .height(60)
+      .width(76)
+      .height(76)
+      .margin({ bottom: 4 })
 
       Text(this.tab === 0 ? '没有找到相关视频' : '没有找到相关 UP 主')
-        .fontSize(14)
+        .fontSize(15)
         .fontWeight(FontWeight.Medium)
         .fontColor(this.text)
       Text('换个关键词试试')
-        .fontSize(12)
+        .fontSize(13)
         .fontColor(this.sub)
     }
     .width('100%')
-    .padding({ top: 88 })
+    .padding({ top: 76 })
+  }
+
+  @Builder
+  searchField() {
+    Row({ space: 8 }) {
+      SymbolGlyph($r('sys.symbol.magnifyingglass'))
+        .fontSize(20)
+        .fontColor([this.sub])
+        .margin({ left: 14 })
+
+      TextInput({
+        placeholder: this.tab === 0 ? '搜索视频，或直接输入 BV 号' : '搜索 UP 主昵称',
+        text: this.keyword
+      })
+        .layoutWeight(1)
+        .height(48)
+        .fontSize(14)
+        .fontColor(this.text)
+        .placeholderColor(this.sub)
+        .caretColor(this.primary)
+        .backgroundColor(Color.Transparent)
+        .padding({ left: 0, right: 0 })
+        .enterKeyType(EnterKeyType.Search)
+        .onChange((value: string): void => {
+          this.keyword = value;
+        })
+        .onSubmit((): void => {
+          void this.doSearch(true);
+        })
+
+      if (this.keyword.length > 0) {
+        Stack() {
+          Text('×')
+            .fontSize(18)
+            .fontColor(this.sub)
+        }
+        .width(26)
+        .height(26)
+        .borderRadius(13)
+        .backgroundColor(this.cardAlt)
+        .onClick((): void => {
+          this.keyword = '';
+          this.results = [];
+          this.users = [];
+          this.rawResults = [];
+          this.rawUsers = [];
+          this.searched = false;
+          this.errorMsg = '';
+          this.searchEpoch++;
+          this.loading = false;
+        })
+        .margin({ right: 4 })
+      }
+
+      Button('搜索')
+        .height(38)
+        .fontSize(14)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#FF09100C')
+        .backgroundColor(this.primary)
+        .borderRadius(19)
+        .padding({ left: 16, right: 16 })
+        .margin({ right: 6 })
+        .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.95 })
+        .onClick((): void => {
+          void this.doSearch(true);
+        })
+    }
+    .width('100%')
+    .height(52)
+    .borderRadius(26)
+    .clip(true)
+    .attributeModifier(glassSurface(this.dark ? '#CC151D19' : '#E6FFFFFF'))
+    .border({ width: 1, color: this.thBorder })
   }
 
   build() {
@@ -364,99 +447,86 @@ export struct SearchTab {
       Row({ space: 10 }) {
         Column({ space: 2 }) {
           Text('BiliLite')
-            .fontSize(24)
+            .fontSize(28)
             .fontWeight(FontWeight.Bold)
             .fontColor(this.primary)
           Text('极简 · 只保留看视频')
-            .fontSize(11)
+            .fontSize(12)
             .fontColor(this.sub)
         }
         .alignItems(HorizontalAlign.Start)
 
         Blank()
 
-        Button(this.userName.length > 0 ? this.userName : '登录')
-          .fontSize(13)
-          .fontColor(this.userName.length > 0 ? this.text : '#FF09100C')
-          .backgroundColor(this.userName.length > 0 ? this.cardAlt : this.primary)
-          .height(34)
-          .borderRadius(17)
-          .padding({ left: 14, right: 14 })
-          .onClick((): void => {
-            router.pushUrl({ url: 'pages/LoginPage' });
-          })
-      }
-      .width('100%')
-      .padding({ left: 16, right: 16, top: 12, bottom: 10 })
-
-      Row({ space: 8 }) {
-        Row({ space: 8 }) {
-          SearchIcon({ tint: this.sub, iconSize: 22 })
-          TextInput({
-            placeholder: this.tab === 0 ? '搜索视频，或直接输入 BV 号' : '搜索 UP 主昵称',
-            text: this.keyword
-          })
-            .layoutWeight(1)
-            .height(44)
-            .fontSize(14)
-            .fontColor(this.text)
-            .placeholderColor(this.sub)
-            .caretColor(this.primary)
-            .backgroundColor(Color.Transparent)
-            .padding({ left: 0, right: 0 })
-            .onChange((value: string): void => {
-              this.keyword = value;
-            })
-            .onSubmit((): void => {
-              void this.doSearch(true);
-            })
-        }
-        .layoutWeight(1)
-        .height(46)
-        .padding({ left: 12, right: 8 })
-        .backgroundColor(this.inputBg)
-        .border({ width: 1, color: this.thBorder })
-        .borderRadius(14)
-
-        Button('搜索')
-          .height(46)
-          .width(68)
-          .fontSize(14)
-          .fontWeight(FontWeight.Medium)
-          .fontColor('#FF09100C')
-          .backgroundColor(this.primary)
-          .borderRadius(14)
-          .onClick((): void => {
-            void this.doSearch(true);
-          })
-      }
-      .width('100%')
-      .padding({ left: 16, right: 16, bottom: 10 })
-
-      Row({ space: 8 }) {
-        ForEach(this.searchTabs, (name: string, index: number): void => {
-          Text(name)
+        Row({ space: 6 }) {
+          SymbolGlyph($r('sys.symbol.person_fill'))
+            .fontSize(15)
+            .fontColor([this.userName.length > 0 ? this.primary : '#FF09100C'])
+          Text(this.userName.length > 0 ? this.userName : '登录')
             .fontSize(13)
-            .fontWeight(this.tab === index ? FontWeight.Medium : FontWeight.Normal)
-            .fontColor(this.tab === index ? '#FF09100C' : this.sub)
-            .backgroundColor(this.tab === index ? this.primary : this.card)
-            .borderRadius(16)
-            .padding({ left: 14, right: 14, top: 7, bottom: 7 })
-            .onClick((): void => {
-              this.onTab(index);
-            })
-        }, (name: string): string => name)
-        Blank()
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.userName.length > 0 ? this.text : '#FF09100C')
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .constraintSize({ maxWidth: 110 })
+        }
+        .height(38)
+        .padding({ left: 12, right: 14 })
+        .borderRadius(19)
+        .backgroundColor(this.userName.length > 0 ? this.card : this.primary)
+        .border({ width: 1, color: this.userName.length > 0 ? this.thBorder : '#00000000' })
+        .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
+        .onClick((): void => {
+          router.pushUrl({ url: 'pages/LoginPage' });
+        })
+      }
+      .width('100%')
+      .padding({ left: 18, right: 16, top: 14 + this.topInset, bottom: 12 })
+
+      Column({ space: 12 }) {
+        this.searchField()
+
+        Row({ space: 10 }) {
+          Row() {
+            ForEach(this.searchTabs, (name: string, index: number): void => {
+              Text(name)
+                .fontSize(13)
+                .fontWeight(this.tab === index ? FontWeight.Medium : FontWeight.Normal)
+                .fontColor(this.tab === index ? '#FF09100C' : this.sub)
+                .backgroundColor(this.tab === index ? this.primary : Color.Transparent)
+                .textAlign(TextAlign.Center)
+                .height(32)
+                .padding({ left: 20, right: 20 })
+                .borderRadius(16)
+                .onClick((): void => {
+                  this.onTab(index);
+                })
+            }, (name: string): string => name)
+          }
+          .padding(4)
+          .backgroundColor(this.card)
+          .borderRadius(20)
+          .border({ width: 1, color: this.thBorder })
+
+          Blank()
+
+          if (this.searched && this.currentCount() > 0) {
+            Text(`共 ${this.currentCount()} 个结果`)
+              .fontSize(12)
+              .fontColor(this.sub)
+          }
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
       }
       .width('100%')
       .padding({ left: 16, right: 16, bottom: 8 })
-      .alignItems(VerticalAlign.Center)
 
       if (this.errorMsg.length > 0) {
         Text(this.errorMsg)
           .fontSize(12)
           .fontColor(this.danger)
-          .padding({ left: 16, right: 16, top: 2, bottom: 6 })
+          .padding({ left: 18, right: 16, top: 2, bottom: 6 })
           .width('100%')
       }
 
@@ -470,19 +540,20 @@ export struct SearchTab {
         } else if (this.history.length > 0) {
           Column({ space: 10 }) {
             Text('最近搜索')
-              .fontSize(12)
+              .fontSize(13)
+              .fontWeight(FontWeight.Medium)
               .fontColor(this.sub)
               .width('100%')
-              .textAlign(TextAlign.Start)
             Flex({ wrap: FlexWrap.Wrap }) {
               ForEach(this.history, (word: string): void => {
                 Text(word)
-                  .fontSize(12)
+                  .fontSize(13)
                   .fontColor(this.text)
-                  .backgroundColor(this.cardAlt)
-                  .borderRadius(15)
+                  .backgroundColor(this.card)
+                  .border({ width: 1, color: this.thBorder })
+                  .borderRadius(17)
                   .margin({ right: 8, bottom: 8 })
-                  .padding({ left: 13, right: 13, top: 7, bottom: 7 })
+                  .padding({ left: 14, right: 14, top: 8, bottom: 8 })
                   .onClick((): void => {
                     this.keyword = word;
                     void this.doSearch(true);
@@ -492,7 +563,7 @@ export struct SearchTab {
             .width('100%')
           }
           .width('100%')
-          .padding({ left: 16, right: 16, top: 8 })
+          .padding({ left: 18, right: 16, top: 6 })
         } else {
           this.emptyView()
         }
@@ -500,10 +571,10 @@ export struct SearchTab {
 
       if (this.loading) {
         LoadingProgress()
-          .width(32)
-          .height(32)
+          .width(30)
+          .height(30)
           .color(this.primary)
-          .margin({ top: 28 })
+          .margin({ top: 24 })
       }
 
       List() {
@@ -529,8 +600,10 @@ export struct SearchTab {
               .fontSize(13)
               .fontColor(this.primary)
               .backgroundColor(this.card)
-              .borderRadius(12)
-              .margin({ top: 6, bottom: 16 })
+              .borderRadius(21)
+              .border({ width: 1, color: this.thBorder })
+              .margin({ top: 8, bottom: 10 })
+              .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.97 })
               .onClick((): void => {
                 void this.doSearch(false);
               })
@@ -539,7 +612,9 @@ export struct SearchTab {
       }
       .layoutWeight(1)
       .width('100%')
-      .padding({ left: 16, right: 16 })
+      .padding({ left: 16, right: 16, bottom: 106 + this.bottomInset })
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring)
     }
     .width('100%')
     .height('100%')

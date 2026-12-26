@@ -33,6 +33,16 @@ class ThemeStore {
   private context: Context | null = null;
   primary: string = DEFAULT_PRIMARY;
   dark: boolean = true;
+  // 页面沉浸铺满（内容延伸到底部导航条下方）时，底部条保持透明露出页面内容
+  immersive: boolean = false;
+
+  setImmersive(on: boolean): void {
+    if (this.immersive === on) {
+      return;
+    }
+    this.immersive = on;
+    void this.applySystemBar();
+  }
 
   async init(context: Context): Promise<void> {
     this.context = context;
@@ -53,12 +63,12 @@ class ThemeStore {
       const barColor: string = this.dark ? '#FF0B100E' : '#FFF1F6F3';
       const contentColor: string = this.dark ? '#FFE9F3ED' : '#FF14201A';
       win.setWindowBackgroundColor(barColor);
-      // 状态栏透明，退出上滑时顶部能透出桌面壁纸而不是黑条；
-      // 底部导航条区域用实心页面底色，避免透明后露出窗口默认黑底
+      // 状态栏始终透明（退出上滑时顶部能透出桌面壁纸）；
+      // 底部条在普通页面用实心页面底色，沉浸页透明以露出内容与悬浮底栏
       await win.setWindowSystemBarProperties({
         statusBarColor: '#00000000',
         statusBarContentColor: contentColor,
-        navigationBarColor: barColor,
+        navigationBarColor: this.immersive ? '#00000000' : barColor,
         navigationBarContentColor: contentColor
       });
     } catch (e) {

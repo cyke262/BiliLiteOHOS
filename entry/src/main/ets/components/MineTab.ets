@@ -38,6 +38,9 @@ export struct MineTab {
   @StorageProp('thText') text: string = '#FFE9F3ED';
   @StorageProp('thSub') sub: string = '#FF85988D';
   @StorageProp('thDanger') danger: string = '#FFFF6B6B';
+  @StorageProp('thBorder') thBorder: string = '#FF26332C';
+  @StorageProp('homeTopInset') topInset: number = 0;
+  @StorageProp('homeBottomInset') bottomInset: number = 0;
   @StorageProp('sessionVersion') @Watch('onSessionChanged') sessionVersion: number = 0;
   @StorageProp('historyVersion') @Watch('onHistoryVersion') historyVersion: number = 0;
 
@@ -516,47 +519,48 @@ export struct MineTab {
   headerView() {
     Column({ space: 2 }) {
       Text('我的')
-        .fontSize(24)
+        .fontSize(28)
         .fontWeight(FontWeight.Bold)
         .fontColor(this.text)
       Text('动态 · 视频 · 历史 · 收藏')
-        .fontSize(11)
+        .fontSize(12)
         .fontColor(this.sub)
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
-    .padding({ left: 16, right: 16, top: 12, bottom: 10 })
+    .padding({ left: 18, right: 16, top: 14 + this.topInset, bottom: 10 })
   }
 
   @Builder
   userCard() {
-    Row({ space: 12 }) {
+    Row({ space: 13 }) {
       if (this.loggedIn && this.userFace.length > 0) {
         Image(this.userFace)
-          .width(52)
-          .height(52)
-          .borderRadius(26)
+          .width(56)
+          .height(56)
+          .borderRadius(28)
           .objectFit(ImageFit.Cover)
           .backgroundColor(this.cardAlt)
+          .border({ width: 1, color: this.thBorder })
       } else {
         Stack() {
-          Circle({ width: 52, height: 52 })
+          Circle({ width: 56, height: 56 })
             .fill(this.soft)
-          PersonIcon({ tint: this.primary, iconSize: 26, filled: true })
+          PersonIcon({ tint: this.primary, iconSize: 27, filled: true })
         }
-        .width(52)
-        .height(52)
+        .width(56)
+        .height(56)
       }
 
       Column({ space: 3 }) {
         Text(this.loggedIn ? this.userName : '未登录')
-          .fontSize(16)
+          .fontSize(17)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.text)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Text(this.loggedIn ? `UID ${this.userMid}` : '登录后查看关注的动态和视频')
-          .fontSize(11)
+          .fontSize(12)
           .fontColor(this.sub)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -565,62 +569,80 @@ export struct MineTab {
       .layoutWeight(1)
 
       if (this.loggedIn) {
-        Button('退出')
-          .fontSize(12)
-          .height(30)
+        Button('退出', { type: ButtonType.Capsule })
+          .fontSize(13)
+          .height(34)
           .fontColor(this.sub)
           .backgroundColor(this.cardAlt)
-          .borderRadius(15)
-          .padding({ left: 12, right: 12 })
+          .padding({ left: 15, right: 15 })
+          .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.95 })
           .onClick((): void => {
             this.logout();
           })
       } else {
-        Button('登录')
-          .fontSize(12)
+        Button('登录', { type: ButtonType.Capsule })
+          .fontSize(13)
           .fontWeight(FontWeight.Medium)
-          .height(30)
+          .height(34)
           .fontColor('#FF09100C')
           .backgroundColor(this.primary)
-          .borderRadius(15)
-          .padding({ left: 14, right: 14 })
+          .padding({ left: 18, right: 18 })
+          .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.95 })
           .onClick((): void => {
             router.pushUrl({ url: 'pages/LoginPage' });
           })
       }
     }
     .width('100%')
-    .padding(14)
+    .padding(16)
     .backgroundColor(this.card)
-    .borderRadius(14)
+    .borderRadius(22)
+    .border({ width: 1, color: this.thBorder })
   }
 
   @Builder
   subTabBar() {
-    Row({ space: 6 }) {
-      ForEach(this.subTabs, (name: string, index: number): void => {
-        Text(name)
-          .fontSize(13)
-          .fontWeight(this.subTab === index ? FontWeight.Medium : FontWeight.Normal)
-          .fontColor(this.subTab === index ? '#FF09100C' : this.sub)
-          .backgroundColor(this.subTab === index ? this.primary : this.card)
-          .borderRadius(16)
-          .padding({ left: 12, right: 12, top: 7, bottom: 7 })
-          .onClick((): void => {
-            this.onSubTab(index);
-          })
-      }, (name: string): string => name)
+    Row({ space: 8 }) {
+      Row() {
+        ForEach(this.subTabs, (name: string, index: number): void => {
+          Text(name)
+            .fontSize(13)
+            .fontWeight(this.subTab === index ? FontWeight.Medium : FontWeight.Normal)
+            .fontColor(this.subTab === index ? '#FF09100C' : this.sub)
+            .backgroundColor(this.subTab === index ? this.primary : Color.Transparent)
+            .height(32)
+            .padding({ left: 12, right: 12 })
+            .borderRadius(16)
+            .onClick((): void => {
+              this.onSubTab(index);
+            })
+        }, (name: string): string => name)
+      }
+      .padding(4)
+      .backgroundColor(this.card)
+      .borderRadius(20)
+      .border({ width: 1, color: this.thBorder })
+
       Blank()
-      Text('刷新')
-        .fontSize(12)
-        .fontColor(this.primary)
-        .padding({ left: 6, top: 7, bottom: 7 })
-        .onClick((): void => {
-          this.refreshCurrent();
-        })
+
+      Stack() {
+        SymbolGlyph($r('sys.symbol.arrow_clockwise'))
+          .fontSize(17)
+          .fontColor([this.primary])
+      }
+      .width(36)
+      .height(36)
+      .borderRadius(18)
+      .backgroundColor(this.card)
+      .border({ width: 1, color: this.thBorder })
+      .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.92 })
+      .onClick((): void => {
+        this.refreshCurrent();
+      })
     }
     .width('100%')
-    .padding({ left: 16, right: 16, bottom: 8 })
+    .padding({ left: 16, right: 16, bottom: 10 })
+    .alignItems(VerticalAlign.Center)
   }
 
   @Builder
@@ -701,31 +723,31 @@ export struct MineTab {
       Row({ space: 8 }) {
         if (item.authorFace.length > 0) {
           Image(item.authorFace)
-            .width(34)
-            .height(34)
-            .borderRadius(17)
+            .width(38)
+            .height(38)
+            .borderRadius(19)
             .objectFit(ImageFit.Cover)
             .backgroundColor(this.cardAlt)
         } else {
           Stack() {
-            Circle({ width: 34, height: 34 })
-              .fill(this.cardAlt)
+            Circle({ width: 38, height: 38 })
+              .fill(this.soft)
             Text(item.authorName.length > 0 ? item.authorName.substring(0, 1) : '?')
-              .fontSize(14)
+              .fontSize(15)
               .fontColor(this.primary)
           }
-          .width(34)
-          .height(34)
+          .width(38)
+          .height(38)
         }
         Column({ space: 1 }) {
           Text(item.authorName)
-            .fontSize(13)
+            .fontSize(14)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.text)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
           Text(item.pubTime)
-            .fontSize(10)
+            .fontSize(11)
             .fontColor(this.sub)
         }
         .alignItems(HorizontalAlign.Start)
@@ -735,8 +757,8 @@ export struct MineTab {
 
       if (item.text.length > 0) {
         Text(item.text)
-          .fontSize(13)
-          .lineHeight(19)
+          .fontSize(14)
+          .lineHeight(21)
           .fontColor(this.text)
           .maxLines(4)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -747,45 +769,52 @@ export struct MineTab {
         Row({ space: 10 }) {
           Stack() {
             Image(item.cover)
-              .width(128)
-              .height(80)
-              .borderRadius(8)
+              .width(132)
+              .height(84)
+              .borderRadius(12)
               .objectFit(ImageFit.Cover)
               .backgroundColor(this.cardAlt)
             if (item.duration.length > 0) {
               Text(item.duration)
                 .fontSize(10)
+                .fontWeight(FontWeight.Medium)
                 .fontColor('#FFFFFFFF')
-                .backgroundColor('#B3000000')
-                .borderRadius(4)
-                .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-                .position({ right: 5, bottom: 5 })
+                .backgroundColor('#99000000')
+                .borderRadius(6)
+                .padding({ left: 6, right: 6, top: 3, bottom: 3 })
+                .position({ right: 6, bottom: 6 })
             }
           }
-          .width(128)
-          .height(80)
+          .width(132)
+          .height(84)
 
           Column({ space: 6 }) {
             Text(item.title)
-              .fontSize(13)
+              .fontSize(14)
               .fontWeight(FontWeight.Medium)
               .fontColor(this.text)
+              .lineHeight(19)
               .maxLines(2)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .width('100%')
             if (item.play.length > 0) {
-              Text(`${item.play} 播放`)
-                .fontSize(11)
-                .fontColor(this.primary)
+              Row({ space: 4 }) {
+                SymbolGlyph($r('sys.symbol.play_fill'))
+                  .fontSize(10)
+                  .fontColor([this.primary])
+                Text(`${item.play} 播放`)
+                  .fontSize(12)
+                  .fontColor(this.primary)
+              }
             }
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
         }
         .width('100%')
-        .padding(8)
+        .padding(9)
         .backgroundColor(this.cardAlt)
-        .borderRadius(10)
+        .borderRadius(14)
         .onClick((): void => {
           router.pushUrl({ url: 'pages/VideoPage', params: { bvid: item.bvid } });
         })
@@ -797,7 +826,7 @@ export struct MineTab {
             Image(url)
               .layoutWeight(1)
               .aspectRatio(1)
-              .borderRadius(8)
+              .borderRadius(12)
               .objectFit(ImageFit.Cover)
               .backgroundColor(this.cardAlt)
           }, (url: string, index: number): string => `${index}_${url}`)
@@ -806,9 +835,10 @@ export struct MineTab {
       }
     }
     .width('100%')
-    .padding(12)
+    .padding(14)
     .backgroundColor(this.card)
-    .borderRadius(14)
+    .borderRadius(22)
+    .border({ width: 1, color: this.thBorder })
     .margin({ top: 5, bottom: 5 })
   }
 
@@ -853,10 +883,12 @@ export struct MineTab {
         .fontColor(this.primary)
     }
     .width('100%')
-    .padding(12)
+    .padding(14)
     .backgroundColor(this.card)
-    .borderRadius(14)
+    .borderRadius(22)
+    .border({ width: 1, color: this.thBorder })
     .margin({ top: 5, bottom: 5 })
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.97 })
     .onClick((): void => {
       router.pushUrl({ url: 'pages/UpPage', params: { mid: user.mid, name: user.uname } });
     })
@@ -927,7 +959,7 @@ export struct MineTab {
       }
       .layoutWeight(1)
       .width('100%')
-      .padding({ left: 16, right: 16 })
+      .padding({ left: 16, right: 16, bottom: 104 + this.bottomInset })
     }
   }
 
@@ -996,7 +1028,7 @@ export struct MineTab {
       }
       .layoutWeight(1)
       .width('100%')
-      .padding({ left: 16, right: 16 })
+      .padding({ left: 16, right: 16, bottom: 104 + this.bottomInset })
     }
   }
 
@@ -1029,18 +1061,19 @@ export struct MineTab {
     Row({ space: 12 }) {
       Stack() {
         Image(item.cover)
-          .width(128)
-          .height(80)
+          .width(132)
+          .height(84)
           .objectFit(ImageFit.Cover)
           .backgroundColor(this.cardAlt)
         if (item.duration > 0) {
           Text(formatDurationSec(item.duration))
             .fontSize(10)
+            .fontWeight(FontWeight.Medium)
             .fontColor('#FFFFFFFF')
-            .backgroundColor('#B3000000')
-            .borderRadius(4)
-            .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-            .position({ right: 5, bottom: 5 })
+            .backgroundColor('#99000000')
+            .borderRadius(6)
+            .padding({ left: 6, right: 6, top: 3, bottom: 3 })
+            .position({ right: 6, bottom: 6 })
         }
         if (this.historyPercent(item) !== '0%') {
           Row()
@@ -1050,9 +1083,9 @@ export struct MineTab {
             .position({ left: 0, bottom: 0 })
         }
       }
-      .width(128)
-      .height(80)
-      .borderRadius(10)
+      .width(132)
+      .height(84)
+      .borderRadius(14)
       .clip(true)
       .backgroundColor(this.cardAlt)
 
@@ -1061,11 +1094,12 @@ export struct MineTab {
           .fontSize(14)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.text)
+          .lineHeight(19)
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
         Text(item.authorName.length > 0 ? item.authorName : 'B 站视频')
-          .fontSize(11)
+          .fontSize(12)
           .fontColor(this.sub)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -1088,10 +1122,12 @@ export struct MineTab {
       .layoutWeight(1)
     }
     .width('100%')
-    .padding(10)
+    .padding(12)
     .backgroundColor(this.card)
-    .borderRadius(14)
+    .borderRadius(20)
+    .border({ width: 1, color: this.thBorder })
     .margin({ top: 5, bottom: 5 })
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.97 })
     .onClick((): void => {
       router.pushUrl({
         url: 'pages/VideoPage',
@@ -1180,7 +1216,7 @@ export struct MineTab {
       }
       .layoutWeight(1)
       .width('100%')
-      .padding({ left: 16, right: 16 })
+      .padding({ left: 16, right: 16, bottom: 104 + this.bottomInset })
     }
   }
 
@@ -1191,7 +1227,7 @@ export struct MineTab {
         Image(folder.cover)
           .width(112)
           .height(70)
-          .borderRadius(10)
+          .borderRadius(14)
           .objectFit(ImageFit.Cover)
           .backgroundColor(this.cardAlt)
       } else {
@@ -1200,7 +1236,7 @@ export struct MineTab {
         }
         .width(112)
         .height(70)
-        .borderRadius(10)
+        .borderRadius(14)
         .backgroundColor(this.cardAlt)
       }
 
@@ -1230,11 +1266,13 @@ export struct MineTab {
       ChevronRightIcon({ tint: this.sub, iconSize: 18 })
     }
     .width('100%')
-    .padding(10)
+    .padding(12)
     .backgroundColor(this.card)
-    .borderRadius(14)
+    .borderRadius(20)
+    .border({ width: 1, color: this.thBorder })
     .margin({ top: 5, bottom: 5 })
     .alignItems(VerticalAlign.Center)
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.97 })
     .onClick((): void => {
       this.openFavFolder(folder);
     })
@@ -1316,7 +1354,7 @@ export struct MineTab {
       }
       .layoutWeight(1)
       .width('100%')
-      .padding({ left: 16, right: 16 })
+      .padding({ left: 16, right: 16, bottom: 104 + this.bottomInset })
     }
   }
 
@@ -1325,23 +1363,24 @@ export struct MineTab {
     Row({ space: 12 }) {
       Stack() {
         Image(item.cover)
-          .width(128)
-          .height(80)
+          .width(132)
+          .height(84)
           .objectFit(ImageFit.Cover)
           .backgroundColor(this.cardAlt)
         if (item.duration.length > 0) {
           Text(item.duration)
             .fontSize(10)
+            .fontWeight(FontWeight.Medium)
             .fontColor('#FFFFFFFF')
-            .backgroundColor('#B3000000')
-            .borderRadius(4)
-            .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-            .position({ right: 5, bottom: 5 })
+            .backgroundColor('#99000000')
+            .borderRadius(6)
+            .padding({ left: 6, right: 6, top: 3, bottom: 3 })
+            .position({ right: 6, bottom: 6 })
         }
       }
-      .width(128)
-      .height(80)
-      .borderRadius(10)
+      .width(132)
+      .height(84)
+      .borderRadius(14)
       .clip(true)
       .backgroundColor(this.cardAlt)
 
@@ -1367,10 +1406,12 @@ export struct MineTab {
       .layoutWeight(1)
     }
     .width('100%')
-    .padding(10)
+    .padding(12)
     .backgroundColor(this.card)
-    .borderRadius(14)
+    .borderRadius(20)
+    .border({ width: 1, color: this.thBorder })
     .margin({ top: 5, bottom: 5 })
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.97 })
     .onClick((): void => {
       router.pushUrl({ url: 'pages/VideoPage', params: { bvid: item.bvid } });
     })
@@ -1484,7 +1525,7 @@ export struct MineTab {
         }
         .layoutWeight(1)
         .width('100%')
-        .padding({ left: 16, right: 16 })
+        .padding({ left: 16, right: 16, bottom: 104 + this.bottomInset })
       }
     }
     .width('100%')
@@ -1510,14 +1551,14 @@ export struct MineTab {
         .fontColor(this.sub)
         .textAlign(TextAlign.Center)
         .padding({ left: 40, right: 40 })
-      Button('去登录')
+      Button('去登录', { type: ButtonType.Capsule })
         .fontSize(14)
         .fontWeight(FontWeight.Medium)
         .fontColor('#FF09100C')
         .backgroundColor(this.primary)
-        .borderRadius(21)
-        .height(42)
-        .padding({ left: 30, right: 30 })
+        .height(44)
+        .padding({ left: 32, right: 32 })
+        .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.96 })
         .onClick((): void => {
           router.pushUrl({ url: 'pages/LoginPage' });
         })

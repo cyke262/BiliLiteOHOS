@@ -7,6 +7,13 @@
     deliveryWithInstall: true,
     installationFree: false,
     pages: "$profile:main_pages",
+    // 开启沉浸光感（悬浮底栏 / 玻璃胶囊材质），需 targetSdkVersion >= 26.0.0
+    metadata: [
+      {
+        name: "ohos.arkui.UIMaterial.state",
+        value: "enable"
+      }
+    ],
     abilities: [
       {
         name: "EntryAbility",

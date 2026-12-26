@@ -15,12 +15,16 @@ export struct SettingsTab {
   @StorageProp('thCardAlt') cardAlt: string = '#FF1F2A24';
   @StorageProp('thText') text: string = '#FFE9F3ED';
   @StorageProp('thSub') sub: string = '#FF85988D';
+  @StorageProp('thBorder') thBorder: string = '#FF26332C';
   @StorageProp('thDark') dark: boolean = true;
+  @StorageProp('homeTopInset') topInset: number = 0;
+  @StorageProp('homeBottomInset') bottomInset: number = 0;
 
   @State userName: string = '';
   @State cacheSize: string = '0 B';
   @State toastMsg: string = '';
   @State backgroundPlay: boolean = false;
+  private toastTimer: number = 0;
 
   async aboutToAppear(): Promise<void> {
     await Theme.init(getContext(this));
@@ -29,6 +33,13 @@ export struct SettingsTab {
     this.backgroundPlay = PlaySettings.isBackgroundPlayEnabled();
     this.userName = Session.user.name;
     this.refreshCacheSize();
+  }
+
+  aboutToDisappear(): void {
+    if (this.toastTimer > 0) {
+      clearTimeout(this.toastTimer);
+      this.toastTimer = 0;
+    }
   }
 
   private formatSize(bytes: number): string {
@@ -86,9 +97,13 @@ export struct SettingsTab {
   }
 
   private showToast(msg: string): void {
+    if (this.toastTimer > 0) {
+      clearTimeout(this.toastTimer);
+    }
     this.toastMsg = msg;
-    setTimeout((): void => {
+    this.toastTimer = setTimeout((): void => {
       this.toastMsg = '';
+      this.toastTimer = 0;
     }, 2000);
   }
 
@@ -104,11 +119,33 @@ export struct SettingsTab {
   @Builder
   groupTitle(title: string) {
     Text(title)
-      .fontSize(12)
+      .fontSize(13)
+      .fontWeight(FontWeight.Medium)
       .fontColor(this.sub)
       .width('100%')
       .textAlign(TextAlign.Start)
-      .padding({ left: 14, top: 14, bottom: 8 })
+      .padding({ left: 6, top: 12, bottom: 8 })
+  }
+
+  @Builder
+  iconBadge(symbol: Resource) {
+    Stack() {
+      Circle({ width: 36, height: 36 })
+        .fill(this.soft)
+      SymbolGlyph(symbol)
+        .fontSize(19)
+        .fontColor([this.primary])
+    }
+    .width(36)
+    .height(36)
+  }
+
+  @Builder
+  rowDivider() {
+    Divider()
+      .strokeWidth(1)
+      .color(this.thBorder)
+      .margin({ left: 64, right: 16 })
   }
 
   @Builder
@@ -118,90 +155,105 @@ export struct SettingsTab {
         .fontSize(13)
         .fontColor('#FFFFFFFF')
         .backgroundColor('#CC1F2A23')
-        .borderRadius(18)
-        .padding({ left: 18, right: 18, top: 9, bottom: 9 })
-        .position({ x: '20%', y: '80%' })
+        .borderRadius(20)
+        .padding({ left: 18, right: 18, top: 10, bottom: 10 })
+        .margin({ bottom: 100 + this.bottomInset })
     }
   }
 
   build() {
-    Stack() {
+    Stack({ alignContent: Alignment.Bottom }) {
       Column() {
         Column({ space: 2 }) {
           Text('设置')
-            .fontSize(24)
+            .fontSize(28)
             .fontWeight(FontWeight.Bold)
             .fontColor(this.text)
-          Text('外观 · 账号 · 存储')
-            .fontSize(11)
+          Text('外观 · 播放 · 账号 · 存储')
+            .fontSize(12)
             .fontColor(this.sub)
         }
         .width('100%')
         .alignItems(HorizontalAlign.Start)
-        .padding({ left: 16, right: 16, top: 12, bottom: 4 })
+        .padding({ left: 18, right: 16, top: 14 + this.topInset, bottom: 4 })
 
         List() {
           ListItem() {
             Column() {
               this.groupTitle('外观')
-              Column({ space: 14 }) {
-                Column({ space: 12 }) {
-                  Row() {
+              Column() {
+                Row({ space: 12 }) {
+                  this.iconBadge($r('sys.symbol.paintbrush'))
+                  Column({ space: 2 }) {
                     Text('主题颜色')
-                      .fontSize(14)
+                      .fontSize(16)
+                      .fontWeight(FontWeight.Medium)
                       .fontColor(this.text)
-                    Blank()
-                    Text(this.presetName())
+                    Text('选择一个喜欢的强调色')
                       .fontSize(12)
                       .fontColor(this.sub)
                   }
-                  .width('100%')
+                  .alignItems(HorizontalAlign.Start)
+                  .layoutWeight(1)
 
-                  Grid() {
+                  Text(this.presetName())
+                    .fontSize(14)
+                    .fontColor(this.primary)
+                }
+                .width('100%')
+                .height(66)
+                .padding({ left: 16, right: 16 })
+                .alignItems(VerticalAlign.Center)
+
+                Scroll() {
+                  Row({ space: 8 }) {
                     ForEach(THEME_PRESETS, (preset: ThemePreset): void => {
-                      GridItem() {
-                        Row() {
-                          Stack() {
-                            Circle({ width: 30, height: 30 })
-                              .fill(preset.color)
-                            if (this.primary === preset.color) {
-                              Circle({ width: 10, height: 10 })
-                                .fill('#FFFFFFFF')
-                            }
+                      Stack() {
+                        Stack() {
+                          Circle({ width: 36, height: 36 })
+                            .fill(preset.color)
+                          if (this.primary === preset.color) {
+                            SymbolGlyph($r('sys.symbol.checkmark'))
+                              .fontSize(16)
+                              .fontColor(['#FFFFFFFF'])
                           }
-                          .width(36)
-                          .height(36)
-                          .borderRadius(18)
-                          .border({ width: this.primary === preset.color ? 2 : 0, color: this.primary })
                         }
-                        .width('100%')
-                        .justifyContent(FlexAlign.Center)
+                        .width(36)
+                        .height(36)
                       }
+                      .width(46)
+                      .height(46)
+                      .borderRadius(23)
+                      .border({ width: this.primary === preset.color ? 2 : 0, color: this.primary })
+                      .backgroundColor(this.primary === preset.color ? this.soft : Color.Transparent)
                       .onClick((): void => {
                         void Theme.setPrimary(preset.color);
                       })
                     }, (preset: ThemePreset): string => preset.color)
                   }
-                  .columnsTemplate('1fr 1fr 1fr 1fr 1fr')
-                  .rowsGap(10)
-                  .width('100%')
-                  .height(82)
-                  .scrollBar(BarState.Off)
-                  .edgeEffect(EdgeEffect.None)
+                  .padding({ left: 16, right: 16, top: 2, bottom: 14 })
                 }
+                .scrollable(ScrollDirection.Horizontal)
+                .scrollBar(BarState.Off)
+                .edgeEffect(EdgeEffect.None)
                 .width('100%')
 
-                Row() {
+                this.rowDivider()
+
+                Row({ space: 12 }) {
+                  this.iconBadge($r('sys.symbol.sun_max'))
                   Column({ space: 2 }) {
                     Text('深色模式')
-                      .fontSize(14)
+                      .fontSize(16)
+                      .fontWeight(FontWeight.Medium)
                       .fontColor(this.text)
                     Text('关闭可切换为浅色外观')
-                      .fontSize(11)
+                      .fontSize(12)
                       .fontColor(this.sub)
                   }
                   .alignItems(HorizontalAlign.Start)
                   .layoutWeight(1)
+
                   Toggle({ type: ToggleType.Switch, isOn: this.dark })
                     .selectedColor(this.primary)
                     .switchPointColor('#FFFFFFFF')
@@ -210,11 +262,15 @@ export struct SettingsTab {
                     })
                 }
                 .width('100%')
+                .height(66)
+                .padding({ left: 16, right: 16 })
+                .alignItems(VerticalAlign.Center)
               }
               .width('100%')
-              .padding(14)
               .backgroundColor(this.card)
-              .borderRadius(14)
+              .borderRadius(22)
+              .border({ width: 1, color: this.thBorder })
+              .clip(true)
             }
             .width('100%')
           }
@@ -222,17 +278,20 @@ export struct SettingsTab {
           ListItem() {
             Column() {
               this.groupTitle('播放')
-              Row() {
+              Row({ space: 12 }) {
+                this.iconBadge($r('sys.symbol.bolt'))
                 Column({ space: 2 }) {
                   Text('后台播放')
-                    .fontSize(14)
+                    .fontSize(16)
+                    .fontWeight(FontWeight.Medium)
                     .fontColor(this.text)
                   Text('切到后台或离开应用后继续播放')
-                    .fontSize(11)
+                    .fontSize(12)
                     .fontColor(this.sub)
                 }
                 .alignItems(HorizontalAlign.Start)
                 .layoutWeight(1)
+
                 Toggle({ type: ToggleType.Switch, isOn: this.backgroundPlay })
                   .selectedColor(this.primary)
                   .switchPointColor('#FFFFFFFF')
@@ -244,9 +303,12 @@ export struct SettingsTab {
                   })
               }
               .width('100%')
-              .padding(14)
+              .height(66)
+              .padding({ left: 16, right: 16 })
+              .alignItems(VerticalAlign.Center)
               .backgroundColor(this.card)
-              .borderRadius(14)
+              .borderRadius(22)
+              .border({ width: 1, color: this.thBorder })
             }
             .width('100%')
           }
@@ -256,24 +318,31 @@ export struct SettingsTab {
               this.groupTitle('账号')
               Row({ space: 12 }) {
                 Stack() {
-                  Circle({ width: 40, height: 40 })
+                  Circle({ width: 44, height: 44 })
                     .fill(this.soft)
-                  Text(this.userName.length > 0 ? this.userName.substring(0, 1) : 'B')
-                    .fontSize(18)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor(this.primary)
+                  if (this.userName.length > 0) {
+                    Text(this.userName.substring(0, 1))
+                      .fontSize(19)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor(this.primary)
+                  } else {
+                    SymbolGlyph($r('sys.symbol.person_fill'))
+                      .fontSize(20)
+                      .fontColor([this.primary])
+                  }
                 }
-                .width(40)
-                .height(40)
+                .width(44)
+                .height(44)
 
                 Column({ space: 2 }) {
                   Text(this.userName.length > 0 ? this.userName : '未登录')
-                    .fontSize(14)
+                    .fontSize(16)
+                    .fontWeight(FontWeight.Medium)
                     .fontColor(this.text)
                     .maxLines(1)
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
                   Text(this.userName.length > 0 ? '已同步 B 站登录态' : '登录后可以观看更高清晰度')
-                    .fontSize(11)
+                    .fontSize(12)
                     .fontColor(this.sub)
                     .maxLines(1)
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -282,13 +351,13 @@ export struct SettingsTab {
                 .layoutWeight(1)
 
                 if (this.userName.length > 0) {
-                  Button('退出')
-                    .fontSize(12)
-                    .height(30)
+                  Button('退出', { type: ButtonType.Capsule })
+                    .fontSize(13)
+                    .height(34)
                     .fontColor(this.sub)
                     .backgroundColor(this.cardAlt)
-                    .borderRadius(15)
-                    .padding({ left: 14, right: 14 })
+                    .padding({ left: 16, right: 16 })
+                    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.95 })
                     .onClick((): void => {
                       void Session.logout().then((): void => {
                         this.userName = '';
@@ -297,22 +366,25 @@ export struct SettingsTab {
                       });
                     })
                 } else {
-                  Button('登录')
-                    .fontSize(12)
-                    .height(30)
+                  Button('登录', { type: ButtonType.Capsule })
+                    .fontSize(13)
+                    .fontWeight(FontWeight.Medium)
+                    .height(34)
                     .fontColor('#FF09100C')
                     .backgroundColor(this.primary)
-                    .borderRadius(15)
-                    .padding({ left: 14, right: 14 })
+                    .padding({ left: 18, right: 18 })
+                    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.95 })
                     .onClick((): void => {
                       router.pushUrl({ url: 'pages/LoginPage' });
                     })
                 }
               }
               .width('100%')
-              .padding(14)
+              .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+              .alignItems(VerticalAlign.Center)
               .backgroundColor(this.card)
-              .borderRadius(14)
+              .borderRadius(22)
+              .border({ width: 1, color: this.thBorder })
             }
             .width('100%')
           }
@@ -320,32 +392,39 @@ export struct SettingsTab {
           ListItem() {
             Column() {
               this.groupTitle('存储')
-              Row() {
+              Row({ space: 12 }) {
+                this.iconBadge($r('sys.symbol.externaldrive'))
                 Column({ space: 2 }) {
                   Text('清理缓存')
-                    .fontSize(14)
+                    .fontSize(16)
+                    .fontWeight(FontWeight.Medium)
                     .fontColor(this.text)
                   Text(`当前占用 ${this.cacheSize} · 播放不落盘`)
-                    .fontSize(11)
+                    .fontSize(12)
                     .fontColor(this.sub)
                 }
                 .alignItems(HorizontalAlign.Start)
                 .layoutWeight(1)
-                Button('清理')
-                  .fontSize(12)
-                  .height(30)
+
+                Button('清理', { type: ButtonType.Capsule })
+                  .fontSize(13)
+                  .fontWeight(FontWeight.Medium)
+                  .height(34)
                   .fontColor(this.primary)
-                  .backgroundColor(this.cardAlt)
-                  .borderRadius(15)
-                  .padding({ left: 14, right: 14 })
+                  .backgroundColor(this.soft)
+                  .padding({ left: 18, right: 18 })
+                  .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.95 })
                   .onClick((): void => {
                     this.clearCache();
                   })
               }
               .width('100%')
-              .padding(14)
+              .height(66)
+              .padding({ left: 16, right: 16 })
+              .alignItems(VerticalAlign.Center)
               .backgroundColor(this.card)
-              .borderRadius(14)
+              .borderRadius(22)
+              .border({ width: 1, color: this.thBorder })
             }
             .width('100%')
           }
@@ -353,39 +432,56 @@ export struct SettingsTab {
           ListItem() {
             Column() {
               this.groupTitle('关于')
-              Row() {
+              Row({ space: 12 }) {
+                Stack() {
+                  Circle({ width: 44, height: 44 })
+                    .fill(this.primary)
+                  SymbolGlyph($r('sys.symbol.play_fill'))
+                    .fontSize(20)
+                    .fontColor(['#FF09100C'])
+                }
+                .width(44)
+                .height(44)
+
                 Column({ space: 3 }) {
                   Text('BiliLite')
-                    .fontSize(14)
+                    .fontSize(16)
+                    .fontWeight(FontWeight.Medium)
                     .fontColor(this.text)
-                  Text('1.0 · 纯 ArkTS / ArkUI 原生构建')
-                    .fontSize(11)
+                  Text('版本 1.0 · 纯 ArkTS / ArkUI 原生构建')
+                    .fontSize(12)
                     .fontColor(this.sub)
                 }
                 .alignItems(HorizontalAlign.Start)
                 .layoutWeight(1)
-                Text('仅保留登录、搜索、播放')
-                  .fontSize(11)
-                  .fontColor(this.primary)
               }
               .width('100%')
-              .padding(14)
+              .padding(16)
+              .alignItems(VerticalAlign.Center)
               .backgroundColor(this.card)
-              .borderRadius(14)
+              .borderRadius(22)
+              .border({ width: 1, color: this.thBorder })
+
+              Text('仅保留登录、搜索与播放')
+                .fontSize(12)
+                .fontColor(this.sub)
+                .width('100%')
+                .textAlign(TextAlign.Center)
+                .padding({ top: 18, bottom: 8 })
             }
             .width('100%')
-            .padding({ bottom: 24 })
           }
         }
         .layoutWeight(1)
         .width('100%')
-        .padding({ left: 16, right: 16 })
+        .padding({ left: 16, right: 16, bottom: 108 + this.bottomInset })
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.Spring)
       }
       .width('100%')
       .height('100%')
       .backgroundColor(this.bg)
+
       this.toastView()
     }
     .width('100%')
