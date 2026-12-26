@@ -470,11 +470,13 @@ export struct SettingsTab {
                 .padding({ top: 18, bottom: 8 })
             }
             .width('100%')
+            // 底部留白放在滚动内容内部，避免 List 容器的 padding 把内容裁剪出底部黑色空带
+            .padding({ bottom: 108 + this.bottomInset })
           }
         }
         .layoutWeight(1)
         .width('100%')
-        .padding({ left: 16, right: 16, bottom: 108 + this.bottomInset })
+        .padding({ left: 16, right: 16 })
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.Spring)
       }

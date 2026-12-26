@@ -956,10 +956,16 @@ export struct MineTab {
               .padding({ top: 10, bottom: 20 })
           }
         }
+        // 用列表尾部占位项代替容器 padding：padding 会把内容裁剪在悬浮底栏上方，形成底部空带
+        ListItem() {
+          Row()
+            .width('100%')
+            .height(104 + this.bottomInset)
+        }
       }
       .layoutWeight(1)
       .width('100%')
-      .padding({ left: 16, right: 16, bottom: 104 + this.bottomInset })
+      .padding({ left: 16, right: 16 })
     }
   }
 
@@ -1025,10 +1031,15 @@ export struct MineTab {
               .padding({ top: 10, bottom: 20 })
           }
         }
+        ListItem() {
+          Row()
+            .width('100%')
+            .height(104 + this.bottomInset)
+        }
       }
       .layoutWeight(1)
       .width('100%')
-      .padding({ left: 16, right: 16, bottom: 104 + this.bottomInset })
+      .padding({ left: 16, right: 16 })
     }
   }
 
@@ -1213,10 +1224,15 @@ export struct MineTab {
               .padding({ top: 10, bottom: 20 })
           }
         }
+        ListItem() {
+          Row()
+            .width('100%')
+            .height(104 + this.bottomInset)
+        }
       }
       .layoutWeight(1)
       .width('100%')
-      .padding({ left: 16, right: 16, bottom: 104 + this.bottomInset })
+      .padding({ left: 16, right: 16 })
     }
   }
 
@@ -1351,10 +1367,15 @@ export struct MineTab {
               .padding({ top: 10, bottom: 20 })
           }
         }
+        ListItem() {
+          Row()
+            .width('100%')
+            .height(104 + this.bottomInset)
+        }
       }
       .layoutWeight(1)
       .width('100%')
-      .padding({ left: 16, right: 16, bottom: 104 + this.bottomInset })
+      .padding({ left: 16, right: 16 })
     }
   }
 
@@ -1522,10 +1543,15 @@ export struct MineTab {
                 .padding({ top: 10, bottom: 20 })
             }
           }
+          ListItem() {
+            Row()
+              .width('100%')
+              .height(104 + this.bottomInset)
+          }
         }
         .layoutWeight(1)
         .width('100%')
-        .padding({ left: 16, right: 16, bottom: 104 + this.bottomInset })
+        .padding({ left: 16, right: 16 })
       }
     }
     .width('100%')

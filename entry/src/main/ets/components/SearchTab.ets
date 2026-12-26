@@ -609,10 +609,16 @@ export struct SearchTab {
               })
           }
         }
+        // 用列表尾部占位项代替容器 padding：padding 会把内容裁剪在悬浮底栏上方，形成底部空白带
+        ListItem() {
+          Row()
+            .width('100%')
+            .height(106 + this.bottomInset)
+        }
       }
       .layoutWeight(1)
       .width('100%')
-      .padding({ left: 16, right: 16, bottom: 106 + this.bottomInset })
+      .padding({ left: 16, right: 16 })
       .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring)
     }
