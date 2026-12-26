@@ -318,21 +318,21 @@ export struct SettingsTab {
               this.groupTitle('账号')
               Row({ space: 12 }) {
                 Stack() {
-                  Circle({ width: 44, height: 44 })
+                  Circle({ width: 36, height: 36 })
                     .fill(this.soft)
                   if (this.userName.length > 0) {
                     Text(this.userName.substring(0, 1))
-                      .fontSize(19)
+                      .fontSize(16)
                       .fontWeight(FontWeight.Bold)
                       .fontColor(this.primary)
                   } else {
                     SymbolGlyph($r('sys.symbol.person_fill'))
-                      .fontSize(20)
+                      .fontSize(18)
                       .fontColor([this.primary])
                   }
                 }
-                .width(44)
-                .height(44)
+                .width(36)
+                .height(36)
 
                 Column({ space: 2 }) {
                   Text(this.userName.length > 0 ? this.userName : '未登录')
@@ -380,7 +380,7 @@ export struct SettingsTab {
                 }
               }
               .width('100%')
-              .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+              .padding({ left: 16, right: 16, top: 15, bottom: 15 })
               .alignItems(VerticalAlign.Center)
               .backgroundColor(this.card)
               .borderRadius(22)
@@ -434,14 +434,14 @@ export struct SettingsTab {
               this.groupTitle('关于')
               Row({ space: 12 }) {
                 Stack() {
-                  Circle({ width: 44, height: 44 })
+                  Circle({ width: 36, height: 36 })
                     .fill(this.primary)
                   SymbolGlyph($r('sys.symbol.play_fill'))
-                    .fontSize(20)
+                    .fontSize(18)
                     .fontColor(['#FF09100C'])
                 }
-                .width(44)
-                .height(44)
+                .width(36)
+                .height(36)
 
                 Column({ space: 3 }) {
                   Text('BiliLite')
@@ -456,7 +456,7 @@ export struct SettingsTab {
                 .layoutWeight(1)
               }
               .width('100%')
-              .padding(16)
+              .padding(15)
               .alignItems(VerticalAlign.Center)
               .backgroundColor(this.card)
               .borderRadius(22)
