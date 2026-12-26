@@ -26,51 +26,33 @@ struct HomePage {
     await Theme.init(getContext(this));
   }
 
+  // 首页铺满整屏，由 Theme 统一接管窗口全屏与系统栏；
+  // 不再在 onPageHide/aboutToDisappear 里反向恢复，
+  // 否则从投稿页等全屏页面返回时异步恢复会把窗口改回非全屏，底部出现黑带
   private async enterImmersive(): Promise<void> {
+    void Theme.setChrome('immersive');
     try {
       if (this.win === null) {
         this.win = await window.getLastWindow(getContext(this));
       }
       const w: window.Window = this.win;
-      await w.setWindowLayoutFullScreen(true);
       const sysArea: window.AvoidArea = w.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
       const navArea: window.AvoidArea = w.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
       this.topInset = px2vp(sysArea.topRect.height);
       this.bottomInset = px2vp(navArea.bottomRect.height);
       AppStorage.setOrCreate('homeTopInset', this.topInset);
       AppStorage.setOrCreate('homeBottomInset', this.bottomInset);
-      // 页面自己铺满整屏，底栏与导航条都透明，露出页面内容与悬浮胶囊
-      Theme.setImmersive(true);
     } catch (e) {
       console.info('BiliLite', `home immersive failed: ${JSON.stringify(e)}`);
     }
   }
 
-  private async leaveImmersive(): Promise<void> {
-    if (this.win === null) {
-      return;
-    }
-    try {
-      Theme.setImmersive(false);
-      await this.win.setWindowLayoutFullScreen(false);
-    } catch (e) {
-      console.info('BiliLite', `home restore layout failed: ${JSON.stringify(e)}`);
-    }
-  }
-
   onPageShow(): void {
     void this.enterImmersive();
-    // 从播放页返回首页时通知“我的”页刷新观看历史
-    AppStorage.setOrCreate('historyVersion', Date.now());
   }
 
   onPageHide(): void {
     this.pressedTab = -1;
-    void this.leaveImmersive();
-  }
-
-  aboutToDisappear(): void {
-    void this.leaveImmersive();
   }
 
   private onRootTabTouch(index: number, type: TouchType): void {

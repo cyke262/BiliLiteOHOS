@@ -37,6 +37,11 @@ struct LoginPage {
     }, 3000);
   }
 
+  onPageShow(): void {
+    // 登录页是普通页面：不全屏铺满，系统栏用实心页面底色
+    void Theme.setChrome('standard');
+  }
+
   aboutToDisappear(): void {
     if (this.timerId >= 0) {
       clearInterval(this.timerId);

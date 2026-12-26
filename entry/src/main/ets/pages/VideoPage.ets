@@ -134,6 +134,8 @@ struct VideoPage {
     this.saveProgress(this.completedFlag);
     void PlaybackProgress.flush();
     this.reportCurrent(false);
+    // 离开播放页后再通知“我的”页刷新观看历史，避免进出其他页面也触发列表重载
+    AppStorage.setOrCreate('historyVersion', Date.now());
     this.updateKeepScreenOn(false);
     this.stopSpeedBoost();
     this.loadEpoch++;
@@ -148,7 +150,8 @@ struct VideoPage {
     }
     if (this.fullscreen) {
       this.fullscreen = false;
-      void this.restoreWindow(true);
+      // 退场时只恢复竖屏与系统栏显示，窗口模式留给即将露出的页面自己声明
+      void this.restoreWindow(true, false);
     }
     this.releasePlayer();
     void this.proxy.stop();
@@ -161,6 +164,13 @@ struct VideoPage {
       return true;
     }
     return false;
+  }
+
+  onPageShow(): void {
+    // 普通竖屏详情页按标准窗口模式展示；全屏播放状态由 enterFullscreen 自己管理
+    if (!this.fullscreen) {
+      void Theme.setChrome('standard');
+    }
   }
 
   // 清理旧版「整文件下载」可能残留的缓存，新版边下边播不落盘
@@ -384,7 +394,7 @@ struct VideoPage {
         console.info('BiliLite', `set orientation failed: ${JSON.stringify(e)}`);
       }
       try {
-        await win.setWindowLayoutFullScreen(true);
+        await Theme.setChrome('immersive');
       } catch (e) {
         console.info('BiliLite', `layoutFullScreen failed: ${JSON.stringify(e)}`);
       }
@@ -402,7 +412,7 @@ struct VideoPage {
     this.scheduleHide();
   }
 
-  private async restoreWindow(portrait: boolean): Promise<void> {
+  private async restoreWindow(portrait: boolean, restoreChrome: boolean = true): Promise<void> {
     const win: window.Window | null = await this.acquireWindow();
     if (win !== null) {
       try {
@@ -415,10 +425,12 @@ struct VideoPage {
       } catch (e) {
         console.info('BiliLite', `show nav indicator failed: ${JSON.stringify(e)}`);
       }
-      try {
-        await win.setWindowLayoutFullScreen(false);
-      } catch (e) {
-        console.info('BiliLite', `exit layoutFullScreen failed: ${JSON.stringify(e)}`);
+      if (restoreChrome) {
+        try {
+          await Theme.setChrome('standard');
+        } catch (e) {
+          console.info('BiliLite', `exit layoutFullScreen failed: ${JSON.stringify(e)}`);
+        }
       }
       if (portrait) {
         try {
@@ -428,7 +440,6 @@ struct VideoPage {
         }
       }
     }
-    await Theme.applySystemBar();
   }
 
   private async exitFullscreen(): Promise<void> {

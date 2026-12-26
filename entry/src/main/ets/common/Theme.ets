@@ -28,21 +28,21 @@ export function withAlpha(argb: string, alpha: string): string {
   return argb;
 }
 
+// standard: 普通页面（不全屏布局、底部导航条用实心页面底色）
+// immersive: 铺满整屏的页面（内容延伸到状态栏/导航条下方，条透明）
+export type WindowChrome = 'standard' | 'immersive';
+
 class ThemeStore {
   private pref: preferences.Preferences | null = null;
   private context: Context | null = null;
+  private win: window.Window | null = null;
   primary: string = DEFAULT_PRIMARY;
   dark: boolean = true;
-  // 页面沉浸铺满（内容延伸到底部导航条下方）时，底部条保持透明露出页面内容
-  immersive: boolean = false;
-
-  setImmersive(on: boolean): void {
-    if (this.immersive === on) {
-      return;
-    }
-    this.immersive = on;
-    void this.applySystemBar();
-  }
+  chrome: WindowChrome = 'standard';
+  // 所有窗口布局/系统栏变更串行执行，避免页面切换时异步调用乱序
+  private chromeQueue: Promise<void> = Promise.resolve();
+  private appliedSignature: string = '';
+  private appliedFullscreen: boolean | null = null;
 
   async init(context: Context): Promise<void> {
     this.context = context;
@@ -54,25 +54,55 @@ class ThemeStore {
     this.sync();
   }
 
-  async applySystemBar(): Promise<void> {
+  // 切换页面级窗口模式；只由“当前可见页面”在 onPageShow 调用，
+  // 被覆盖/退出页面不要反向恢复，避免异步调用乱序把状态改回去
+  setChrome(mode: WindowChrome): Promise<void> {
+    this.chrome = mode;
+    return this.enqueueWindow(() => this.applyWindowNow());
+  }
+
+  applySystemBar(): Promise<void> {
+    return this.enqueueWindow(() => this.applyWindowNow());
+  }
+
+  private enqueueWindow(task: () => Promise<void>): Promise<void> {
+    const run: Promise<void> = this.chromeQueue.then(task, task);
+    this.chromeQueue = run.catch((): void => {});
+    return run;
+  }
+
+  private async applyWindowNow(): Promise<void> {
     if (this.context === null) {
       return;
     }
     try {
-      const win: window.Window = await window.getLastWindow(this.context);
+      if (this.win === null) {
+        this.win = await window.getLastWindow(this.context);
+      }
+      const w: window.Window = this.win;
+      const immersive: boolean = this.chrome === 'immersive';
       const barColor: string = this.dark ? '#FF0B100E' : '#FFF1F6F3';
       const contentColor: string = this.dark ? '#FFE9F3ED' : '#FF14201A';
-      win.setWindowBackgroundColor(barColor);
+      const signature: string = `${immersive ? 1 : 0}|${barColor}|${contentColor}`;
+      if (signature === this.appliedSignature) {
+        return;
+      }
+      if (this.appliedFullscreen !== immersive) {
+        await w.setWindowLayoutFullScreen(immersive);
+        this.appliedFullscreen = immersive;
+      }
+      await w.setWindowBackgroundColor(barColor);
       // 状态栏始终透明（退出上滑时顶部能透出桌面壁纸）；
-      // 底部条在普通页面用实心页面底色，沉浸页透明以露出内容与悬浮底栏
-      await win.setWindowSystemBarProperties({
+      // 底部条在沉浸页透明以露出页面内容与悬浮底栏，普通页用实心页面底色
+      await w.setWindowSystemBarProperties({
         statusBarColor: '#00000000',
         statusBarContentColor: contentColor,
-        navigationBarColor: this.immersive ? '#00000000' : barColor,
+        navigationBarColor: immersive ? '#00000000' : barColor,
         navigationBarContentColor: contentColor
       });
+      this.appliedSignature = signature;
     } catch (e) {
-      console.info('BiliLite', `applySystemBar failed: ${JSON.stringify(e)}`);
+      console.info('BiliLite', `applyWindow failed: ${JSON.stringify(e)}`);
     }
   }
 

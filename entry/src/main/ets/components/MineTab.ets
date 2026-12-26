@@ -356,10 +356,8 @@ export struct MineTab {
     this.historyLoading = true;
     this.historyError = '';
     if (reset) {
-      this.historyItems = [];
-      this.historyMax = 0;
-      this.historyViewAt = 0;
-      this.historyHasMore = false;
+      // 刷新时保留当前列表直到新数据返回，避免返回首页时页面闪一下空白
+      this.historyError = '';
     }
     try {
       const page: HistoryPage = await getHistory(

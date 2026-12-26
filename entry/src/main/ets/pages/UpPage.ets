@@ -36,51 +36,26 @@ struct UpPage {
   private toastTimer: number = 0;
   private win: window.Window | null = null;
 
-  // 进入本页时改为沉浸式铺满整屏，让列表和底色延伸到屏幕最底部，
-  // 不额外留出小白条安全区形成的一条空带
-  private async enterEdgeToEdge(): Promise<void> {
+  // 本页与首页同为铺满整屏的沉浸页：只声明一次窗口模式并读取安全区高度，
+  // 不在 onPageHide/aboutToDisappear 反向恢复，避免返回首页时窗口来回切换
+  private async refreshInsets(): Promise<void> {
+    void Theme.setChrome('immersive');
     try {
       if (this.win === null) {
         this.win = await window.getLastWindow(getContext(this));
       }
       const w: window.Window = this.win;
-      await w.setWindowLayoutFullScreen(true);
       const sysArea: window.AvoidArea = w.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
       const navArea: window.AvoidArea = w.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
       this.topInset = px2vp(sysArea.topRect.height);
       this.bottomInset = px2vp(navArea.bottomRect.height);
-      // 状态栏/导航条背景透明，底部露出的是本页自己的底色
-      const contentColor: string = Theme.dark ? '#FFE9F3ED' : '#FF14201A';
-      await w.setWindowSystemBarProperties({
-        statusBarColor: '#00000000',
-        statusBarContentColor: contentColor,
-        navigationBarColor: '#00000000',
-        navigationBarContentColor: contentColor
-      });
     } catch (e) {
-      console.info('BiliLite', `up page edge-to-edge failed: ${JSON.stringify(e)}`);
+      console.info('BiliLite', `up page inset failed: ${JSON.stringify(e)}`);
     }
-  }
-
-  private async leaveEdgeToEdge(): Promise<void> {
-    if (this.win === null) {
-      return;
-    }
-    try {
-      await this.win.setWindowLayoutFullScreen(false);
-    } catch (e) {
-      console.info('BiliLite', `up page restore layout failed: ${JSON.stringify(e)}`);
-    }
-    await Theme.applySystemBar();
   }
 
   onPageShow(): void {
-    void this.enterEdgeToEdge();
-  }
-
-  // 从投稿页再进入视频详情时先恢复系统栏，否则新页面会继承全屏布局并顶到状态栏上
-  onPageHide(): void {
-    void this.leaveEdgeToEdge();
+    void this.refreshInsets();
   }
 
   async aboutToAppear(): Promise<void> {
@@ -133,7 +108,6 @@ struct UpPage {
   }
 
   aboutToDisappear(): void {
-    void this.leaveEdgeToEdge();
     if (this.toastTimer > 0) {
       clearTimeout(this.toastTimer);
       this.toastTimer = 0;
