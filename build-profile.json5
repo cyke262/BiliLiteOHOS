@@ -1,0 +1,35 @@
+{
+  app: {
+    // 签名配置请用 DevEco Studio 的自动签名生成，或自行配置后勿提交到仓库
+    products: [
+      {
+        name: "default",
+        compatibleSdkVersion: "6.0.2(22)",
+        runtimeOS: "HarmonyOS",
+        targetSdkVersion: "26.0.0",
+      },
+    ],
+    buildModeSet: [
+      {
+        name: "debug"
+      },
+      {
+        name: "release"
+      },
+    ],
+  },
+  modules: [
+    {
+      name: "entry",
+      srcPath: "./entry",
+      targets: [
+        {
+          name: "default",
+          applyToProducts: [
+            "default"
+          ],
+        },
+      ],
+    },
+  ],
+}

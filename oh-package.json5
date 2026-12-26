@@ -1,0 +1,8 @@
+{
+  "modelVersion": "5.1.0",
+  "name": "bililite",
+  "version": "1.0.0",
+  "description": "Minimal native HarmonyOS Bilibili client",
+  "dependencies": {},
+  "devDependencies": {}
+}

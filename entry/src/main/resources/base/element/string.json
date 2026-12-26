@@ -1,0 +1,6 @@
+{
+  "string": [
+    { "name": "network_reason", "value": "用于连接 B 站服务" },
+    { "name": "keep_background_running_reason", "value": "用于后台播放视频" }
+  ]
+}
