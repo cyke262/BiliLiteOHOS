@@ -38,7 +38,8 @@ class ThemeStore {
   private win: window.Window | null = null;
   primary: string = DEFAULT_PRIMARY;
   dark: boolean = true;
-  chrome: WindowChrome = 'standard';
+  // 全应用默认沉浸铺满：各页面自己按安全区 inset 留白
+  chrome: WindowChrome = 'immersive';
   // 所有窗口布局/系统栏变更串行执行，避免页面切换时异步调用乱序
   private chromeQueue: Promise<void> = Promise.resolve();
   private appliedSignature: string = '';

@@ -78,6 +78,8 @@ struct VideoPage {
   @State followed: boolean = false;
   @State followBusy: boolean = false;
   @State toastMsg: string = '';
+  @State topInset: number = 0;
+  @State bottomInset: number = 0;
 
   private controller: XComponentController = new XComponentController();
   private avPlayer: media.AVPlayer | null = null;
@@ -114,6 +116,7 @@ struct VideoPage {
     await PlaybackProgress.init(getContext(this));
     await Blacklist.prepare(getContext(this), Session.user.mid, Session.isLoggedIn);
     this.refreshDisplaySize();
+    void this.refreshSafeInsets();
     const ctx: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
     this.bgContext = ctx;
     ctx.eventHub.on('biliAppBackground', this.onAppBackground);
@@ -150,8 +153,8 @@ struct VideoPage {
     }
     if (this.fullscreen) {
       this.fullscreen = false;
-      // 退场时只恢复竖屏与系统栏显示，窗口模式留给即将露出的页面自己声明
-      void this.restoreWindow(true, false);
+      // 退场时只恢复竖屏与系统栏显示，窗口保持全应用统一的沉浸模式
+      void this.restoreWindow(true);
     }
     this.releasePlayer();
     void this.proxy.stop();
@@ -167,10 +170,8 @@ struct VideoPage {
   }
 
   onPageShow(): void {
-    // 普通竖屏详情页按标准窗口模式展示；全屏播放状态由 enterFullscreen 自己管理
-    if (!this.fullscreen) {
-      void Theme.setChrome('standard');
-    }
+    void Theme.setChrome('immersive');
+    void this.refreshSafeInsets();
   }
 
   // 清理旧版「整文件下载」可能残留的缓存，新版边下边播不落盘
@@ -296,6 +297,22 @@ struct VideoPage {
     return this.win;
   }
 
+  // 全应用沉浸布局下，页面自己读取状态栏/底部导航条高度作为安全区留白
+  private async refreshSafeInsets(): Promise<void> {
+    const win: window.Window | null = await this.acquireWindow();
+    if (win === null) {
+      return;
+    }
+    try {
+      const sysArea: window.AvoidArea = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+      const navArea: window.AvoidArea = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
+      this.topInset = px2vp(sysArea.topRect.height);
+      this.bottomInset = px2vp(navArea.bottomRect.height);
+    } catch (e) {
+      console.info('BiliLite', `video safe inset failed: ${JSON.stringify(e)}`);
+    }
+  }
+
   // 屏幕逻辑尺寸（vp），用于计算竖屏 / 横屏播放器容器高度
   private refreshDisplaySize(): void {
     try {
@@ -412,7 +429,7 @@ struct VideoPage {
     this.scheduleHide();
   }
 
-  private async restoreWindow(portrait: boolean, restoreChrome: boolean = true): Promise<void> {
+  private async restoreWindow(portrait: boolean): Promise<void> {
     const win: window.Window | null = await this.acquireWindow();
     if (win !== null) {
       try {
@@ -424,13 +441,6 @@ struct VideoPage {
         await win.setSpecificSystemBarEnabled('navigationIndicator', true);
       } catch (e) {
         console.info('BiliLite', `show nav indicator failed: ${JSON.stringify(e)}`);
-      }
-      if (restoreChrome) {
-        try {
-          await Theme.setChrome('standard');
-        } catch (e) {
-          console.info('BiliLite', `exit layoutFullScreen failed: ${JSON.stringify(e)}`);
-        }
       }
       if (portrait) {
         try {
@@ -1806,7 +1816,7 @@ struct VideoPage {
             })
           }
           .width('100%')
-          .padding({ left: 16, right: 16, top: 12, bottom: 10 })
+          .padding({ left: 16, right: 16, top: 12 + this.topInset, bottom: 10 })
 
           Stack() {
             this.playerContent()
@@ -1824,7 +1834,7 @@ struct VideoPage {
               this.infoCard()
             }
             .width('100%')
-            .padding({ left: 16, right: 16, top: 12, bottom: 32 })
+            .padding({ left: 16, right: 16, top: 12, bottom: 32 + this.bottomInset })
           }
           .width('100%')
           .layoutWeight(1)

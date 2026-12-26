@@ -1,5 +1,5 @@
 import { webview } from '@kit.ArkWeb';
-import { router } from '@kit.ArkUI';
+import { router, window } from '@kit.ArkUI';
 import { checkLogin } from '../common/BiliApi';
 import { Session } from '../common/Session';
 import { Blacklist } from '../common/Blacklist';
@@ -23,7 +23,10 @@ struct LoginPage {
   @State status: string = '';
   @State loggedUser: string = '';
   @State showWebLogin: boolean = false;
+  @State topInset: number = 0;
+  @State bottomInset: number = 0;
 
+  private win: window.Window | null = null;
   private controller: webview.WebviewController = new webview.WebviewController();
   private timerId: number = -1;
   private busy: boolean = false;
@@ -32,14 +35,31 @@ struct LoginPage {
     await Theme.init(getContext(this));
     await Session.init(getContext(this));
     this.loggedUser = Session.user.name;
+    void this.refreshSafeInsets();
     this.timerId = setInterval((): void => {
       void this.tryReadWebCookie();
     }, 3000);
   }
 
   onPageShow(): void {
-    // 登录页是普通页面：不全屏铺满，系统栏用实心页面底色
-    void Theme.setChrome('standard');
+    // 全应用统一沉浸布局，页面自己按安全区 inset 留白
+    void Theme.setChrome('immersive');
+    void this.refreshSafeInsets();
+  }
+
+  private async refreshSafeInsets(): Promise<void> {
+    try {
+      if (this.win === null) {
+        this.win = await window.getLastWindow(getContext(this));
+      }
+      const w: window.Window = this.win;
+      const sysArea: window.AvoidArea = w.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
+      const navArea: window.AvoidArea = w.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
+      this.topInset = px2vp(sysArea.topRect.height);
+      this.bottomInset = px2vp(navArea.bottomRect.height);
+    } catch (e) {
+      console.info('BiliLite', `login safe inset failed: ${JSON.stringify(e)}`);
+    }
   }
 
   aboutToDisappear(): void {
@@ -183,14 +203,14 @@ struct LoginPage {
           .fontColor(this.text)
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 12, bottom: 10 })
+      .padding({ left: 16, right: 16, top: 12 + this.topInset, bottom: 10 })
 
       if (this.loggedUser.length > 0) {
         Column() {
           this.loggedInCard()
         }
         .width('100%')
-        .padding({ left: 16, right: 16, top: 8 })
+        .padding({ left: 16, right: 16, top: 8, bottom: 24 + this.bottomInset })
       } else {
         Column({ space: 12 }) {
           Row({ space: 4 }) {
@@ -274,7 +294,7 @@ struct LoginPage {
         }
         .width('100%')
         .layoutWeight(1)
-        .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+        .padding({ left: 16, right: 16, top: 12, bottom: 12 + this.bottomInset })
       }
     }
     .width('100%')
