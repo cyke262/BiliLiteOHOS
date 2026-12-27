@@ -1,5 +1,6 @@
 import { preferences } from '@kit.ArkData';
 import { window } from '@kit.ArkUI';
+import { ConfigurationConstant } from '@kit.AbilityKit';
 
 export interface ThemePreset {
   name: string;
@@ -52,7 +53,24 @@ class ThemeStore {
       this.primary = this.pref.getSync('primary', DEFAULT_PRIMARY) as string;
       this.dark = this.pref.getSync('dark', true) as boolean;
     }
+    this.applyColorMode();
     this.sync();
+  }
+
+  // 把应用内深浅色同步给系统（应用级 ColorMode）：
+  // HdsTabs 悬浮玻璃、ImmersiveMaterial 等系统材质按应用外观渲染，
+  // 否则白天系统浅色时应用内切深色，材质仍是浅色
+  private applyColorMode(): void {
+    if (this.context === null) {
+      return;
+    }
+    try {
+      this.context.getApplicationContext().setColorMode(
+        this.dark ? ConfigurationConstant.ColorMode.COLOR_MODE_DARK : ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT
+      );
+    } catch (e) {
+      console.info('BiliLite', `setColorMode failed: ${JSON.stringify(e)}`);
+    }
   }
 
   // 切换页面级窗口模式；只由“当前可见页面”在 onPageShow 调用，
@@ -145,6 +163,7 @@ class ThemeStore {
 
   async setDark(dark: boolean): Promise<void> {
     this.dark = dark;
+    this.applyColorMode();
     this.sync();
     if (this.pref !== null) {
       await this.pref.put('dark', dark);
