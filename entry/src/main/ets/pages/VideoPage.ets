@@ -88,6 +88,8 @@ struct VideoPage {
   private loadEpoch: number = 0;
   private hideTimer: number = -1;
   private completedFlag: boolean = false;
+  // 首次进入详情页不自动播放；主动选集/换P/重试时才在资源就绪后起播
+  private autoPlayOnPrepared: boolean = false;
   private keepScreenOn: boolean = false;
   private win: window.Window | null = null;
   private media: MediaSession = new MediaSession();
@@ -622,7 +624,8 @@ struct VideoPage {
     );
   }
 
-  private async loadVideo(): Promise<void> {
+  private async loadVideo(autoPlay: boolean = false): Promise<void> {
+    this.autoPlayOnPrepared = autoPlay;
     this.loadEpoch++;
     this.loading = true;
     this.errorMsg = '';
@@ -881,7 +884,7 @@ struct VideoPage {
     this.bvid = ep.bvid;
     this.releasePlayer();
     void this.proxy.stop();
-    void this.loadVideo();
+    void this.loadVideo(true);
   }
 
   // 切换分P：不重新请求视频详情，直接换 cid 重新起播
@@ -908,6 +911,7 @@ struct VideoPage {
     this.errorMsg = '';
     this.clearHideTimer();
     this.releasePlayer();
+    this.autoPlayOnPrepared = true;
     void this.startFromQuality(0);
   }
 
@@ -978,7 +982,15 @@ struct VideoPage {
             this.currentMs = 0;
           }
         }
-        player.play();
+        if (this.autoPlayOnPrepared) {
+          player.play();
+        } else {
+          // 等待用户点击播放：保持就绪画面并同步媒体会话为暂停态
+          this.showControls = true;
+          this.clearHideTimer();
+          this.updateKeepScreenOn(false);
+          this.media.setPaused(this.currentMs, true);
+        }
       } else if (state === 'playing') {
         this.isPlaying = true;
         this.completedFlag = false;
@@ -1465,7 +1477,7 @@ struct VideoPage {
           .padding({ left: 22, right: 22 })
           .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.95 })
           .onClick((): void => {
-            void this.loadVideo();
+            void this.loadVideo(true);
           })
       }
       .width('100%')
