@@ -80,10 +80,14 @@ struct VideoPage {
   @State toastMsg: string = '';
   @State topInset: number = 0;
   @State bottomInset: number = 0;
+  // 待播状态显示视频封面；开始播放后才揭掉封面露出播放器画面
+  @State showCover: boolean = true;
 
   private controller: XComponentController = new XComponentController();
   private avPlayer: media.AVPlayer | null = null;
   private playerInitialized: boolean = false;
+  // 是否已经点击播放、开始拉流加载视频
+  private mediaStarted: boolean = false;
   private proxy: StreamProxy = new StreamProxy();
   private loadEpoch: number = 0;
   private hideTimer: number = -1;
@@ -626,6 +630,8 @@ struct VideoPage {
 
   private async loadVideo(autoPlay: boolean = false): Promise<void> {
     this.autoPlayOnPrepared = autoPlay;
+    this.mediaStarted = false;
+    this.showCover = true;
     this.loadEpoch++;
     this.loading = true;
     this.errorMsg = '';
@@ -684,7 +690,18 @@ struct VideoPage {
       this.applyPartDimensions(targetIndex);
       await this.initMediaSession();
       this.qualityIndex = 0;
-      await this.startFromQuality(0);
+      if (autoPlay) {
+        // 主动切换合集剧集 / 重试：直接加载并起播
+        await this.startFromQuality(0);
+      } else {
+        // 首次进入只展示封面与详情，不请求播放地址、不创建播放器
+        this.loading = false;
+        this.showControls = true;
+        const part: VideoPart | null = this.currentPart();
+        const durSec: number = part !== null && part.duration > 0 ? part.duration : (this.detail.duration ?? 0);
+        this.durationMs = durSec * 1000;
+        this.media.setPaused(0, true);
+      }
       if (this.partExpanded && this.parts.length > 1 && targetIndex > 0) {
         setTimeout((): void => {
           try {
@@ -923,6 +940,8 @@ struct VideoPage {
       return;
     }
     this.qualityIndex = index;
+    this.mediaStarted = true;
+    this.showCover = true;
     this.errorMsg = '';
     this.loading = true;
     this.showControls = true;
@@ -993,6 +1012,7 @@ struct VideoPage {
         }
       } else if (state === 'playing') {
         this.isPlaying = true;
+        this.showCover = false;
         this.completedFlag = false;
         this.errorMsg = '';
         this.updateKeepScreenOn(true);
@@ -1086,7 +1106,22 @@ struct VideoPage {
     player.url = localUrl;
   }
 
+  // 封面待播状态下点击播放：此时才开始拉取播放地址并加载视频
+  private startPlayback(): void {
+    if (this.mediaStarted || this.loading || this.errorMsg.length > 0 || this.detail === null) {
+      return;
+    }
+    this.autoPlayOnPrepared = true;
+    this.showControls = true;
+    this.clearHideTimer();
+    void this.startFromQuality(0);
+  }
+
   private togglePlay(): void {
+    if (!this.mediaStarted) {
+      this.startPlayback();
+      return;
+    }
     const player: media.AVPlayer | null = this.avPlayer;
     if (player === null) {
       return;
@@ -1447,6 +1482,16 @@ struct VideoPage {
           this.avPlayer.prepare();
         }
       })
+
+    if (this.showCover && (this.detail?.pic ?? '').length > 0) {
+      Image(this.detail?.pic ?? '')
+        .width('100%')
+        .height('100%')
+        .objectFit(ImageFit.Cover)
+        .interpolation(ImageInterpolation.High)
+        .draggable(false)
+        .hitTestBehavior(HitTestMode.None)
+    }
 
     if (this.loading) {
       Column({ space: 10 }) {
