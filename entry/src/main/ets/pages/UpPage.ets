@@ -5,6 +5,8 @@ import { ChevronLeftIcon } from '../common/AppIcons';
 import { Session } from '../common/Session';
 import { Blacklist } from '../common/Blacklist';
 import { formatPublishDate } from '../common/Formatters';
+import { ArrayDataSource } from '../common/ArrayDataSource';
+import { imageThumb } from '../common/ImageUrl';
 
 @Entry
 @Component
@@ -35,6 +37,7 @@ struct UpPage {
   @State bottomInset: number = 0;
   private toastTimer: number = 0;
   private win: window.Window | null = null;
+  private videoSource: ArrayDataSource<VideoItem> = new ArrayDataSource<VideoItem>();
 
   // 本页与首页同为铺满整屏的沉浸页：只声明一次窗口模式并读取安全区高度，
   // 不在 onPageHide/aboutToDisappear 反向恢复，避免返回首页时窗口来回切换
@@ -166,6 +169,11 @@ struct UpPage {
     try {
       const items: VideoItem[] = await getUpVideos(this.mid, targetPage);
       this.videos = reset ? items : this.videos.concat(items);
+      if (reset) {
+        this.videoSource.setItems(this.videos);
+      } else {
+        this.videoSource.appendItems(items);
+      }
       this.page = targetPage;
       this.hasMore = items.length >= 30;
     } catch (e) {
@@ -190,7 +198,7 @@ struct UpPage {
   videoCard(item: VideoItem) {
     Row({ space: 12 }) {
       Stack() {
-        Image(item.pic)
+        Image(imageThumb(item.pic, 400, 256))
           .width(132)
           .height(84)
           .borderRadius(14)
@@ -380,7 +388,7 @@ struct UpPage {
                 .padding({ top: 6, bottom: 6 })
             }
           }
-          ForEach(this.videos, (item: VideoItem): void => {
+          LazyForEach(this.videoSource, (item: VideoItem): void => {
             ListItem() {
               this.videoCard(item)
             }

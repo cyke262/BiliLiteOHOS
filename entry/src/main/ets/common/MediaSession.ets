@@ -7,6 +7,7 @@ import { http } from '@kit.NetworkKit';
 import { image } from '@kit.ImageKit';
 import { Session } from './Session';
 import { PlaySettings } from './PlaySettings';
+import { imageThumb } from './ImageUrl';
 
 export class MediaSession {
   private ctx: common.UIAbilityContext | null = null;
@@ -150,7 +151,7 @@ export class MediaSession {
     const run = async (): Promise<void> => {
       const req: http.HttpRequest = http.createHttp();
       try {
-        const resp: http.HttpResponse = await req.request(url, {
+        const resp: http.HttpResponse = await req.request(imageThumb(url, 480, 270), {
           method: http.RequestMethod.GET,
           header: Session.getHeaders('https://www.bilibili.com'),
           expectDataType: http.HttpDataType.ARRAY_BUFFER,

@@ -27,6 +27,8 @@ import {
   ChevronRightIcon
 } from '../common/AppIcons';
 import { formatCount, formatDurationSec, formatHistoryTime } from '../common/Formatters';
+import { ArrayDataSource } from '../common/ArrayDataSource';
+import { imageThumb } from '../common/ImageUrl';
 
 @Component
 export struct MineTab {
@@ -92,6 +94,11 @@ export struct MineTab {
   private historyMax: number = 0;
   private historyViewAt: number = 0;
   private verifying: boolean = false;
+  private feedSource: ArrayDataSource<FeedItem> = new ArrayDataSource<FeedItem>();
+  private followSource: ArrayDataSource<FollowUser> = new ArrayDataSource<FollowUser>();
+  private historySource: ArrayDataSource<HistoryItem> = new ArrayDataSource<HistoryItem>();
+  private favFolderSource: ArrayDataSource<FavFolder> = new ArrayDataSource<FavFolder>();
+  private favVideoSource: ArrayDataSource<FavVideo> = new ArrayDataSource<FavVideo>();
 
   private readonly subTabs: string[] = ['动态', '视频', '关注', '历史', '收藏'];
 
@@ -176,6 +183,11 @@ export struct MineTab {
     this.favVideoLoading = false;
     this.favVideoError = '';
     this.favVideoLoaded = false;
+    this.feedSource.setItems([]);
+    this.followSource.setItems([]);
+    this.historySource.setItems([]);
+    this.favFolderSource.setItems([]);
+    this.favVideoSource.setItems([]);
   }
 
   private async verifyLogin(): Promise<void> {
@@ -283,6 +295,7 @@ export struct MineTab {
     this.feedError = '';
     if (reset) {
       this.feedItems = [];
+      this.feedSource.setItems([]);
       this.feedOffset = '';
       this.feedHasMore = false;
     }
@@ -292,6 +305,11 @@ export struct MineTab {
         return;
       }
       this.feedItems = reset ? page.items : this.feedItems.concat(page.items);
+      if (reset) {
+        this.feedSource.setItems(this.feedItems);
+      } else {
+        this.feedSource.appendItems(page.items);
+      }
       this.feedOffset = page.offset;
       this.feedHasMore = page.hasMore;
     } catch (e) {
@@ -319,6 +337,7 @@ export struct MineTab {
     this.followError = '';
     if (reset) {
       this.followList = [];
+      this.followSource.setItems([]);
       this.followPage = 1;
       this.followHasMore = false;
     }
@@ -329,6 +348,11 @@ export struct MineTab {
         return;
       }
       this.followList = reset ? list : this.followList.concat(list);
+      if (reset) {
+        this.followSource.setItems(this.followList);
+      } else {
+        this.followSource.appendItems(list);
+      }
       this.followPage = targetPage;
       this.followHasMore = list.length >= 50;
       this.followLoaded = true;
@@ -366,6 +390,11 @@ export struct MineTab {
         return;
       }
       this.historyItems = reset ? page.items : this.historyItems.concat(page.items);
+      if (reset) {
+        this.historySource.setItems(this.historyItems);
+      } else {
+        this.historySource.appendItems(page.items);
+      }
       this.historyMax = page.max;
       this.historyViewAt = page.viewAt;
       this.historyHasMore = page.hasMore;
@@ -396,6 +425,7 @@ export struct MineTab {
     this.favFolderError = '';
     if (reset) {
       this.favFolders = [];
+      this.favFolderSource.setItems([]);
       this.favFolderPage = 1;
       this.favFolderHasMore = false;
     }
@@ -406,6 +436,11 @@ export struct MineTab {
         return;
       }
       this.favFolders = reset ? page.items : this.favFolders.concat(page.items);
+      if (reset) {
+        this.favFolderSource.setItems(this.favFolders);
+      } else {
+        this.favFolderSource.appendItems(page.items);
+      }
       this.favFolderPage = page.page;
       this.favFolderHasMore = page.hasMore;
       this.favFolderLoaded = true;
@@ -426,6 +461,7 @@ export struct MineTab {
   private openFavFolder(folder: FavFolder): void {
     this.selectedFolder = folder;
     this.favVideos = [];
+    this.favVideoSource.setItems([]);
     this.favVideoPage = 1;
     this.favVideoHasMore = false;
     this.favVideoLoaded = false;
@@ -439,6 +475,7 @@ export struct MineTab {
     this.favVideoEpoch++;
     this.selectedFolder = null;
     this.favVideos = [];
+    this.favVideoSource.setItems([]);
     this.favVideoPage = 1;
     this.favVideoHasMore = false;
     this.favVideoLoaded = false;
@@ -465,6 +502,7 @@ export struct MineTab {
     this.favVideoError = '';
     if (reset) {
       this.favVideos = [];
+      this.favVideoSource.setItems([]);
       this.favVideoPage = 1;
       this.favVideoHasMore = false;
     }
@@ -479,6 +517,11 @@ export struct MineTab {
         return;
       }
       this.favVideos = reset ? page.items : this.favVideos.concat(page.items);
+      if (reset) {
+        this.favVideoSource.setItems(this.favVideos);
+      } else {
+        this.favVideoSource.appendItems(page.items);
+      }
       this.favVideoPage = page.page;
       this.favVideoHasMore = page.hasMore;
       this.favVideoLoaded = true;
@@ -533,7 +576,7 @@ export struct MineTab {
   userCard() {
     Row({ space: 13 }) {
       if (this.loggedIn && this.userFace.length > 0) {
-        Image(this.userFace)
+        Image(imageThumb(this.userFace, 192, 192))
           .width(56)
           .height(56)
           .borderRadius(28)
@@ -720,7 +763,7 @@ export struct MineTab {
     Column({ space: 9 }) {
       Row({ space: 8 }) {
         if (item.authorFace.length > 0) {
-          Image(item.authorFace)
+          Image(imageThumb(item.authorFace, 120, 120))
             .width(38)
             .height(38)
             .borderRadius(19)
@@ -766,7 +809,7 @@ export struct MineTab {
       if (item.bvid.length > 0) {
         Row({ space: 10 }) {
           Stack() {
-            Image(item.cover)
+            Image(imageThumb(item.cover, 400, 256))
               .width(132)
               .height(84)
               .borderRadius(12)
@@ -821,7 +864,7 @@ export struct MineTab {
       if (item.images.length > 0) {
         Row({ space: 6 }) {
           ForEach(item.images, (url: string, index: number): void => {
-            Image(url)
+            Image(imageThumb(url, 360, 360))
               .layoutWeight(1)
               .aspectRatio(1)
               .borderRadius(12)
@@ -844,7 +887,7 @@ export struct MineTab {
   followRow(user: FollowUser) {
     Row({ space: 12 }) {
       if (user.face.length > 0) {
-        Image(user.face)
+        Image(imageThumb(user.face, 144, 144))
           .width(44)
           .height(44)
           .borderRadius(22)
@@ -914,7 +957,7 @@ export struct MineTab {
               .padding({ top: 6, bottom: 6 })
           }
         }
-        ForEach(this.feedItems, (item: FeedItem): void => {
+        LazyForEach(this.feedSource, (item: FeedItem): void => {
           ListItem() {
             this.feedCard(item)
           }
@@ -989,7 +1032,7 @@ export struct MineTab {
               .padding({ top: 6, bottom: 6 })
           }
         }
-        ForEach(this.followList, (user: FollowUser): void => {
+        LazyForEach(this.followSource, (user: FollowUser): void => {
           ListItem() {
             this.followRow(user)
           }
@@ -1069,7 +1112,7 @@ export struct MineTab {
   historyCard(item: HistoryItem) {
     Row({ space: 12 }) {
       Stack() {
-        Image(item.cover)
+        Image(imageThumb(item.cover, 400, 256))
           .width(132)
           .height(84)
           .objectFit(ImageFit.Cover)
@@ -1161,7 +1204,7 @@ export struct MineTab {
       }
     } else {
       List() {
-        ForEach(this.historyItems, (item: HistoryItem): void => {
+        LazyForEach(this.historySource, (item: HistoryItem): void => {
           ListItem() {
             this.historyCard(item)
           }
@@ -1238,7 +1281,7 @@ export struct MineTab {
   favFolderCard(folder: FavFolder) {
     Row({ space: 12 }) {
       if (folder.cover.length > 0) {
-        Image(folder.cover)
+        Image(imageThumb(folder.cover, 360, 224))
           .width(112)
           .height(70)
           .borderRadius(14)
@@ -1304,7 +1347,7 @@ export struct MineTab {
       }
     } else {
       List() {
-        ForEach(this.favFolders, (folder: FavFolder): void => {
+        LazyForEach(this.favFolderSource, (folder: FavFolder): void => {
           ListItem() {
             this.favFolderCard(folder)
           }
@@ -1381,7 +1424,7 @@ export struct MineTab {
   favVideoCard(item: FavVideo) {
     Row({ space: 12 }) {
       Stack() {
-        Image(item.cover)
+        Image(imageThumb(item.cover, 400, 256))
           .width(132)
           .height(84)
           .objectFit(ImageFit.Cover)
@@ -1480,7 +1523,7 @@ export struct MineTab {
         }
       } else {
         List() {
-          ForEach(this.favVideos, (item: FavVideo): void => {
+          LazyForEach(this.favVideoSource, (item: FavVideo): void => {
             ListItem() {
               this.favVideoCard(item)
             }

@@ -14,6 +14,7 @@ import { PlaybackProgress, ProgressEntry } from '../common/PlaybackProgress';
 import { MediaSession } from '../common/MediaSession';
 import { formatDurationSec, formatPublishDateTime } from '../common/Formatters';
 import { ChevronLeftIcon, ChevronRightIcon, ClockIcon, PersonIcon } from '../common/AppIcons';
+import { imageThumb } from '../common/ImageUrl';
 
 const QUALITY_LIST: number[] = [64, 32, 16];
 const HIDE_DELAY_MS: number = 3200;
@@ -1419,7 +1420,7 @@ struct VideoPage {
       Row({ space: 8 }) {
         Row({ space: 10 }) {
           if ((this.detail?.ownerFace ?? '').length > 0) {
-            Image(this.detail?.ownerFace ?? '')
+            Image(imageThumb(this.detail?.ownerFace ?? '', 120, 120))
               .width(40)
               .height(40)
               .borderRadius(20)
@@ -1525,7 +1526,7 @@ struct VideoPage {
       })
 
     if (this.showCover && (this.detail?.pic ?? '').length > 0) {
-      Image(this.detail?.pic ?? '')
+      Image(imageThumb(this.detail?.pic ?? '', 1280, 720))
         .width('100%')
         .height('100%')
         .objectFit(ImageFit.Cover)

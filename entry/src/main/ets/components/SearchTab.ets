@@ -6,6 +6,8 @@ import { Blacklist } from '../common/Blacklist';
 import { formatCount, formatPublishDate } from '../common/Formatters';
 import { ChevronRightIcon } from '../common/AppIcons';
 import { glassSurface } from '../common/Material';
+import { ArrayDataSource } from '../common/ArrayDataSource';
+import { imageThumb } from '../common/ImageUrl';
 
 @Component
 export struct SearchTab {
@@ -38,6 +40,8 @@ export struct SearchTab {
   private searchEpoch: number = 0;
   private rawResults: VideoItem[] = [];
   private rawUsers: UpUser[] = [];
+  private resultSource: ArrayDataSource<VideoItem> = new ArrayDataSource<VideoItem>();
+  private userSource: ArrayDataSource<UpUser> = new ArrayDataSource<UpUser>();
 
   async aboutToAppear(): Promise<void> {
     await Theme.init(getContext(this));
@@ -60,6 +64,8 @@ export struct SearchTab {
   private applyBlacklistFilter(): void {
     this.results = this.rawResults.filter((it: VideoItem): boolean => !Blacklist.contains(it.mid));
     this.users = this.rawUsers.filter((it: UpUser): boolean => !Blacklist.contains(it.mid));
+    this.resultSource.setItems(this.results);
+    this.userSource.setItems(this.users);
   }
 
   private formatPlay(play: number): string {
@@ -94,6 +100,8 @@ export struct SearchTab {
       this.users = [];
       this.rawResults = [];
       this.rawUsers = [];
+      this.resultSource.setItems([]);
+      this.userSource.setItems([]);
       this.page = 1;
     }
   }
@@ -137,11 +145,14 @@ export struct SearchTab {
           this.rawResults = raw;
           this.page = 1;
           this.saveHistory(kw);
+          this.applyBlacklistFilter();
         } else {
           this.rawResults = this.rawResults.concat(raw);
           this.page = targetPage;
+          // 加载更多只追加新项，避免整个列表重载
+          this.results = this.results.concat(visible);
+          this.resultSource.appendItems(visible);
         }
-        this.applyBlacklistFilter();
       } else {
         const raw: UpUser[] = await searchUsers(kw, targetPage);
         const visible: UpUser[] = raw.filter((it: UpUser): boolean => !Blacklist.contains(it.mid));
@@ -155,11 +166,13 @@ export struct SearchTab {
           this.rawUsers = raw;
           this.page = 1;
           this.saveHistory(kw);
+          this.applyBlacklistFilter();
         } else {
           this.rawUsers = this.rawUsers.concat(raw);
           this.page = targetPage;
+          this.users = this.users.concat(visible);
+          this.userSource.appendItems(visible);
         }
-        this.applyBlacklistFilter();
       }
       if (reset) {
         this.searched = true;
@@ -185,7 +198,7 @@ export struct SearchTab {
   itemView(item: VideoItem) {
     Row({ space: 12 }) {
       Stack() {
-        Image(item.pic)
+        Image(imageThumb(item.pic, 400, 256))
           .width(134)
           .height(86)
           .borderRadius(14)
@@ -249,7 +262,7 @@ export struct SearchTab {
   @Builder
   userView(user: UpUser) {
     Row({ space: 13 }) {
-      Image(user.face)
+      Image(imageThumb(user.face, 192, 192))
         .width(62)
         .height(62)
         .borderRadius(31)
@@ -412,6 +425,8 @@ export struct SearchTab {
           this.users = [];
           this.rawResults = [];
           this.rawUsers = [];
+          this.resultSource.setItems([]);
+          this.userSource.setItems([]);
           this.searched = false;
           this.errorMsg = '';
           this.searchEpoch++;
@@ -579,13 +594,13 @@ export struct SearchTab {
 
       List() {
         if (this.tab === 0) {
-          ForEach(this.results, (item: VideoItem): void => {
+          LazyForEach(this.resultSource, (item: VideoItem): void => {
             ListItem() {
               this.itemView(item)
             }
           }, (item: VideoItem): string => item.bvid)
         } else {
-          ForEach(this.users, (item: UpUser): void => {
+          LazyForEach(this.userSource, (item: UpUser): void => {
             ListItem() {
               this.userView(item)
             }
