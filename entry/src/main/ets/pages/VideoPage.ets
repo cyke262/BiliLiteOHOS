@@ -18,6 +18,10 @@ import { imageThumb } from '../common/ImageUrl';
 
 const QUALITY_LIST: number[] = [64, 32, 16];
 const HIDE_DELAY_MS: number = 3200;
+// 心跳、进度落盘、进度 UI 刷新节流：降低长时间播放时的网络、磁盘和渲染开销
+const HEARTBEAT_INTERVAL_SEC: number = 15;
+const PROGRESS_SAVE_INTERVAL_MS: number = 15000;
+const UI_TIME_SYNC_INTERVAL_MS: number = 500;
 // 分P 网格：两列，最多展示 4 行，超出在卡片内滚动
 const PART_GRID_GAP: number = 8;
 const PART_CARD_HEIGHT: number = 50;
@@ -115,9 +119,15 @@ struct VideoPage {
   private lastHeartbeatSec: number = -1;
   private pendingResumeMs: number = 0;
   private lastProgressSaveAt: number = 0;
+  // 最新播放位置（普通字段，不触发 UI 刷新）；currentMs 仅按节流频率同步给界面
+  private liveMs: number = 0;
+  private lastUiSyncAt: number = 0;
   private toastTimer: number = 0;
   private metaDimensionKnown: boolean = false;
   private onAppBackground: () => void = (): void => {
+    // 退到后台时立即落盘一次进度，避免后台被系统回收丢失
+    this.saveProgress(false);
+    void PlaybackProgress.flush();
     if (!PlaySettings.isBackgroundPlayEnabled() && this.avPlayer !== null && this.isPlaying) {
       this.avPlayer.pause();
     }
@@ -234,6 +244,11 @@ struct VideoPage {
   private onVideoTap(): void {
     this.showControls = !this.showControls;
     if (this.showControls) {
+      // 控制栏重新出现时补齐当前进度，避免显示隐藏期间的旧时间
+      if (!this.dragging) {
+        this.currentMs = this.liveMs;
+        this.lastUiSyncAt = Date.now();
+      }
       this.scheduleHide();
     } else {
       this.clearHideTimer();
@@ -518,10 +533,10 @@ struct VideoPage {
 
   private reportPlaying(timeMs: number): void {
     const sec: number = Math.floor(timeMs / 1000);
-    if (sec <= 0 || sec === this.lastHeartbeatSec || sec < 5) {
+    if (sec <= 0 || sec === this.lastHeartbeatSec || sec < HEARTBEAT_INTERVAL_SEC) {
       return;
     }
-    if (this.lastHeartbeatSec >= 0 && sec > this.lastHeartbeatSec && sec - this.lastHeartbeatSec < 5) {
+    if (this.lastHeartbeatSec >= 0 && sec > this.lastHeartbeatSec && sec - this.lastHeartbeatSec < HEARTBEAT_INTERVAL_SEC) {
       return;
     }
     this.lastHeartbeatSec = sec;
@@ -581,14 +596,14 @@ struct VideoPage {
       return;
     }
     const durMs: number = this.durationMs > 0 ? this.durationMs : (this.detail?.duration ?? 0) * 1000;
-    PlaybackProgress.save(this.bvid, this.currentCid, this.currentMs, durMs, finished);
+    PlaybackProgress.save(this.bvid, this.currentCid, this.liveMs, durMs, finished);
   }
 
   private reportCurrent(force: boolean): void {
     if (this.completedFlag) {
       return;
     }
-    const sec: number = Math.floor(this.currentMs / 1000);
+    const sec: number = Math.floor(this.liveMs / 1000);
     if (sec <= 0) {
       return;
     }
@@ -600,7 +615,7 @@ struct VideoPage {
   }
 
   private reportFinished(): void {
-    const sec: number = Math.floor(this.currentMs / 1000);
+    const sec: number = Math.floor(this.liveMs / 1000);
     this.lastHeartbeatSec = sec;
     this.sendHeartbeat(sec, true);
   }
@@ -677,6 +692,8 @@ struct VideoPage {
     this.isPlaying = false;
     this.durationMs = 0;
     this.currentMs = 0;
+    this.liveMs = 0;
+    this.lastUiSyncAt = 0;
     this.dragging = false;
     this.showControls = true;
     this.clearHideTimer();
@@ -977,6 +994,8 @@ struct VideoPage {
     this.loadEpoch++;
     this.durationMs = 0;
     this.currentMs = 0;
+    this.liveMs = 0;
+    this.lastUiSyncAt = 0;
     this.lastProgressSaveAt = 0;
     this.dragging = false;
     this.isPlaying = false;
@@ -1084,6 +1103,8 @@ struct VideoPage {
         this.pendingResumeMs = 0;
         if (resumeMs > 0) {
           this.currentMs = resumeMs;
+          this.liveMs = resumeMs;
+          this.lastUiSyncAt = Date.now();
           this.lastProgressSaveAt = Date.now();
           try {
             player.seek(resumeMs);
@@ -1091,6 +1112,7 @@ struct VideoPage {
           } catch (e) {
             console.info('BiliLite', `resume seek failed: ${JSON.stringify(e)}`);
             this.currentMs = 0;
+            this.liveMs = 0;
           }
         }
         if (this.autoPlayOnPrepared) {
@@ -1102,7 +1124,7 @@ struct VideoPage {
           this.showControls = true;
           this.clearHideTimer();
           this.updateKeepScreenOn(false);
-          this.media.setPaused(this.currentMs, true);
+          this.media.setPaused(this.liveMs, true);
         }
       } else if (state === 'playing') {
         if (this.playFlowActive) {
@@ -1114,18 +1136,20 @@ struct VideoPage {
         this.completedFlag = false;
         this.errorMsg = '';
         this.updateKeepScreenOn(true);
-        this.media.setPlaying(this.currentMs, true);
+        this.media.setPlaying(this.liveMs, true);
         void this.media.ensureBackgroundTask();
         if (this.showControls) {
           this.scheduleHide();
         }
       } else if (state === 'paused') {
         this.isPlaying = false;
+        this.currentMs = this.liveMs;
+        this.lastUiSyncAt = Date.now();
         this.showControls = true;
         this.clearHideTimer();
         this.updateKeepScreenOn(false);
         this.stopSpeedBoost();
-        this.media.setPaused(this.currentMs, true);
+        this.media.setPaused(this.liveMs, true);
         void this.media.stopBackgroundTask();
         this.saveProgress(false);
         this.reportCurrent(false);
@@ -1138,8 +1162,9 @@ struct VideoPage {
         this.stopSpeedBoost();
         if (this.durationMs > 0) {
           this.currentMs = this.durationMs;
+          this.liveMs = this.durationMs;
         }
-        this.media.setCompleted(this.currentMs);
+        this.media.setCompleted(this.liveMs);
         void this.media.stopBackgroundTask();
         this.saveProgress(true);
         this.reportFinished();
@@ -1167,16 +1192,23 @@ struct VideoPage {
     });
 
     player.on('timeUpdate', (time: number): void => {
-      if (!this.dragging) {
+      if (this.dragging) {
+        return;
+      }
+      this.liveMs = time;
+      const now: number = Date.now();
+      // 进度 UI 按需刷新：控制栏隐藏时不更新状态，显示时 500ms 合并一次
+      if (this.showControls && now - this.lastUiSyncAt >= UI_TIME_SYNC_INTERVAL_MS) {
+        this.lastUiSyncAt = now;
         this.currentMs = time;
-        if (this.isPlaying) {
-          this.media.setPlaying(time, false);
-          this.reportPlaying(time);
-          const now: number = Date.now();
-          if (now - this.lastProgressSaveAt >= 5000) {
-            this.lastProgressSaveAt = now;
-            this.saveProgress(false);
-          }
+      }
+      if (this.isPlaying) {
+        this.media.setPlaying(time, false);
+        this.reportPlaying(time);
+        // 进度落盘降频到 15 秒，暂停/切 P/退页/播完时仍会立即保存
+        if (now - this.lastProgressSaveAt >= PROGRESS_SAVE_INTERVAL_MS) {
+          this.lastProgressSaveAt = now;
+          this.saveProgress(false);
         }
       }
     });
@@ -1189,13 +1221,13 @@ struct VideoPage {
         this.clearHideTimer();
         this.updateKeepScreenOn(false);
         this.stopSpeedBoost();
-        this.media.setPaused(this.currentMs, true);
+        this.media.setPaused(this.liveMs, true);
         void this.media.stopBackgroundTask();
         this.releasePlayer();
         void this.proxy.stop();
         // 画质降级/重试时从当前进度续播
-        if (this.currentMs > 3000) {
-          this.pendingResumeMs = this.currentMs;
+        if (this.liveMs > 3000) {
+          this.pendingResumeMs = this.liveMs;
         }
         void this.startFromQuality(this.qualityIndex + 1);
       }
@@ -1238,6 +1270,7 @@ struct VideoPage {
     if (this.completedFlag) {
       this.completedFlag = false;
       this.currentMs = 0;
+      this.liveMs = 0;
       player.seek(0);
       player.play();
       return;
@@ -1253,6 +1286,8 @@ struct VideoPage {
     const player: media.AVPlayer | null = this.avPlayer;
     if (player !== null) {
       this.currentMs = timeMs;
+      this.liveMs = timeMs;
+      this.lastUiSyncAt = Date.now();
       player.seek(timeMs);
       if (this.isPlaying) {
         this.media.setPlaying(timeMs, true);
