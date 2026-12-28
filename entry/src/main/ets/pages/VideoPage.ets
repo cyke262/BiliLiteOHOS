@@ -1078,7 +1078,6 @@ struct VideoPage {
         }
       } else if (state === 'prepared') {
         console.info('BiliLite', `[perf] player prepared ${this.playElapsed()}ms`);
-        this.loading = false;
         this.completedFlag = false;
         this.applyVideoScaleType();
         const resumeMs: number = this.pendingResumeMs;
@@ -1095,9 +1094,11 @@ struct VideoPage {
           }
         }
         if (this.autoPlayOnPrepared) {
+          // 保持加载遮罩直到真正进入播放，避免 seek/起播间隙先露出封面再切走
           player.play();
         } else {
-          // 等待用户点击播放：保持就绪画面并同步媒体会话为暂停态
+          // 等待用户点击播放：收起加载遮罩展示封面，并同步媒体会话为暂停态
+          this.loading = false;
           this.showControls = true;
           this.clearHideTimer();
           this.updateKeepScreenOn(false);
@@ -1107,6 +1108,7 @@ struct VideoPage {
         if (this.playFlowActive) {
           console.info('BiliLite', `[perf] player playing ${this.playElapsed()}ms`);
         }
+        this.loading = false;
         this.isPlaying = true;
         this.showCover = false;
         this.completedFlag = false;
