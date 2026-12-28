@@ -94,6 +94,9 @@ struct VideoPage {
   private completedFlag: boolean = false;
   // 首次进入详情页不自动播放；主动选集/换P/重试时才在资源就绪后起播
   private autoPlayOnPrepared: boolean = false;
+  // 轻量性能埋点：点击播放到首帧各阶段耗时（仅开始播放时打印几次日志）
+  private playFlowStartAt: number = 0;
+  private playFlowActive: boolean = false;
   private keepScreenOn: boolean = false;
   private win: window.Window | null = null;
   private media: MediaSession = new MediaSession();
@@ -628,7 +631,19 @@ struct VideoPage {
     );
   }
 
+  private beginPlayFlow(trigger: string): void {
+    this.playFlowStartAt = Date.now();
+    this.playFlowActive = true;
+    console.info('BiliLite', `[perf] play-flow start trigger=${trigger}`);
+  }
+
+  private playElapsed(): number {
+    return this.playFlowActive ? Date.now() - this.playFlowStartAt : -1;
+  }
+
   private async loadVideo(autoPlay: boolean = false): Promise<void> {
+    const loadStartAt: number = Date.now();
+    console.info('BiliLite', `[perf] detail start bvid=${this.bvid}`);
     this.autoPlayOnPrepared = autoPlay;
     this.mediaStarted = false;
     this.showCover = true;
@@ -650,6 +665,8 @@ struct VideoPage {
     this.followBusy = false;
     try {
       this.detail = await getVideoInfo(this.bvid);
+      const detailAt: number = Date.now();
+      console.info('BiliLite', `[perf] video-info ${detailAt - loadStartAt}ms bvid=${this.bvid}`);
       this.blocked = this.detail.ownerMid > 0 && Blacklist.contains(this.detail.ownerMid);
       void this.loadFollowState(this.detail.ownerMid);
       this.parts = this.detail.parts;
@@ -689,6 +706,7 @@ struct VideoPage {
       this.pendingResumeMs = PlaybackProgress.resumePosition(this.currentCid);
       this.applyPartDimensions(targetIndex);
       await this.initMediaSession();
+      console.info('BiliLite', `[perf] media-session ${Date.now() - detailAt}ms`);
       this.qualityIndex = 0;
       if (autoPlay) {
         // 主动切换合集剧集 / 重试：直接加载并起播
@@ -701,6 +719,7 @@ struct VideoPage {
         const durSec: number = part !== null && part.duration > 0 ? part.duration : (this.detail.duration ?? 0);
         this.durationMs = durSec * 1000;
         this.media.setPaused(0, true);
+        console.info('BiliLite', `[perf] cover-ready ${Date.now() - loadStartAt}ms`);
       }
       if (this.partExpanded && this.parts.length > 1 && targetIndex > 0) {
         setTimeout((): void => {
@@ -901,6 +920,7 @@ struct VideoPage {
     this.bvid = ep.bvid;
     this.releasePlayer();
     void this.proxy.stop();
+    this.beginPlayFlow('season');
     void this.loadVideo(true);
   }
 
@@ -929,10 +949,12 @@ struct VideoPage {
     this.clearHideTimer();
     this.releasePlayer();
     this.autoPlayOnPrepared = true;
+    this.beginPlayFlow('part');
     void this.startFromQuality(0);
   }
 
   private async startFromQuality(index: number): Promise<void> {
+    const stepAt: number = Date.now();
     const epoch: number = this.loadEpoch;
     if (this.detail === null || this.currentCid <= 0 || index >= QUALITY_LIST.length) {
       this.errorMsg = '播放失败：没有可用的清晰度';
@@ -953,11 +975,14 @@ struct VideoPage {
       if (epoch !== this.loadEpoch) {
         return;
       }
+      const urlAt: number = Date.now();
       const localUrl: string = await this.proxy.start(source.url, `https://www.bilibili.com/video/${this.bvid}`);
       if (epoch !== this.loadEpoch) {
         await this.proxy.stop();
         return;
       }
+      console.info('BiliLite',
+        `[perf] playurl=${urlAt - stepAt}ms proxy=${Date.now() - urlAt}ms total=${this.playElapsed()}ms`);
       await this.openStreamPlayer(localUrl, epoch);
     } catch (e) {
       console.info('BiliLite', `quality ${QUALITY_LIST[index]} failed: ${JSON.stringify(e)}`);
@@ -979,12 +1004,14 @@ struct VideoPage {
         return;
       }
       if (state === 'initialized') {
+        console.info('BiliLite', `[perf] player initialized ${this.playElapsed()}ms`);
         this.playerInitialized = true;
         if (this.surfaceReady) {
           player.surfaceId = this.controller.getXComponentSurfaceId();
           player.prepare();
         }
       } else if (state === 'prepared') {
+        console.info('BiliLite', `[perf] player prepared ${this.playElapsed()}ms`);
         this.loading = false;
         this.completedFlag = false;
         this.applyVideoScaleType();
@@ -1011,6 +1038,9 @@ struct VideoPage {
           this.media.setPaused(this.currentMs, true);
         }
       } else if (state === 'playing') {
+        if (this.playFlowActive) {
+          console.info('BiliLite', `[perf] player playing ${this.playElapsed()}ms`);
+        }
         this.isPlaying = true;
         this.showCover = false;
         this.completedFlag = false;
@@ -1103,6 +1133,16 @@ struct VideoPage {
       }
     });
 
+    player.on('startRenderFrame', (): void => {
+      if (epoch !== this.loadEpoch) {
+        return;
+      }
+      if (this.playFlowActive) {
+        console.info('BiliLite', `[perf] first-frame ${Date.now() - this.playFlowStartAt}ms`);
+        this.playFlowActive = false;
+      }
+    });
+
     player.url = localUrl;
   }
 
@@ -1114,6 +1154,7 @@ struct VideoPage {
     this.autoPlayOnPrepared = true;
     this.showControls = true;
     this.clearHideTimer();
+    this.beginPlayFlow('tap');
     void this.startFromQuality(0);
   }
 
@@ -1522,6 +1563,7 @@ struct VideoPage {
           .padding({ left: 22, right: 22 })
           .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.95 })
           .onClick((): void => {
+            this.beginPlayFlow('retry');
             void this.loadVideo(true);
           })
       }
