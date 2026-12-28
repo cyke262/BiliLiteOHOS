@@ -70,7 +70,9 @@ export class MediaSession {
       return;
     }
 
-    this.released = false;
+    if (this.released) {
+      return;
+    }
     try {
       this.want = await this.buildWantAgent(ctx);
     } catch (e) {
@@ -78,6 +80,10 @@ export class MediaSession {
     }
     try {
       const session: avSession.AVSession = await avSession.createAVSession(ctx, 'BiliLite', 'audio');
+      if (this.released) {
+        await session.destroy();
+        return;
+      }
       this.session = session;
       session.on('play', (): void => {
         this.onPlay();
@@ -100,12 +106,24 @@ export class MediaSession {
       }
       await this.applyMetadata();
       await session.activate();
+      if (this.released) {
+        this.session = null;
+        try {
+          await session.deactivate();
+          await session.destroy();
+        } catch (e) {
+          console.info('BiliLite', `destroy released session failed: ${JSON.stringify(e)}`);
+        }
+        return;
+      }
       console.info('BiliLite', 'avsession activated');
+      // 初始化期间可能已更新过准备/播放状态，激活后补发当前状态
+      this.pushState(true);
     } catch (e) {
       console.info('BiliLite', `avsession init failed: ${JSON.stringify(e)}`);
       this.session = null;
     }
-    if (coverUrl.length > 0) {
+    if (this.session !== null && !this.released && coverUrl.length > 0) {
       this.loadCover(coverUrl);
     }
   }

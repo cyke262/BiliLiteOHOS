@@ -857,7 +857,10 @@ export struct MineTab {
         .backgroundColor(this.cardAlt)
         .borderRadius(14)
         .onClick((): void => {
-          router.pushUrl({ url: 'pages/VideoPage', params: { bvid: item.bvid } });
+          router.pushUrl({
+            url: 'pages/VideoPage',
+            params: { bvid: item.bvid, cover: item.cover, title: item.title }
+          });
         })
       }
 
@@ -1186,7 +1189,9 @@ export struct MineTab {
         params: {
           bvid: item.bvid,
           cid: String(item.cid),
-          page: String(item.page)
+          page: String(item.page),
+          cover: item.cover,
+          title: item.title
         }
       });
     })
@@ -1475,7 +1480,10 @@ export struct MineTab {
     .margin({ top: 5, bottom: 5 })
     .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.97 })
     .onClick((): void => {
-      router.pushUrl({ url: 'pages/VideoPage', params: { bvid: item.bvid } });
+      router.pushUrl({
+        url: 'pages/VideoPage',
+        params: { bvid: item.bvid, cover: item.cover, title: item.title }
+      });
     })
   }
 

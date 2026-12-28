@@ -101,10 +101,14 @@ struct VideoPage {
   private keepScreenOn: boolean = false;
   private win: window.Window | null = null;
   private media: MediaSession = new MediaSession();
+  private mediaInitChain: Promise<void> | null = null;
+  private mediaSessionBvid: string = '';
   private bgContext: common.UIAbilityContext | null = null;
   private currentCid: number = 0;
   private routeCid: number = 0;
   private routePage: number = 0;
+  private routePic: string = '';
+  private routeTitle: string = '';
   private routeApplied: boolean = false;
   private partScroller: Scroller = new Scroller();
   private seasonScroller: Scroller = new Scroller();
@@ -135,6 +139,8 @@ struct VideoPage {
     this.bvid = params?.bvid ?? '';
     this.routeCid = Number(params?.cid ?? '0');
     this.routePage = Number(params?.page ?? '0');
+    this.routePic = params?.cover ?? '';
+    this.routeTitle = params?.title ?? '';
     if (this.bvid.length === 0) {
       this.errorMsg = '缺少 BV 号';
       this.loading = false;
@@ -599,37 +605,54 @@ struct VideoPage {
     this.sendHeartbeat(sec, true);
   }
 
-  private async initMediaSession(): Promise<void> {
+  // 媒体会话延迟到真正开始加载视频时才初始化：只看封面时既不创建 AVSession 也不下载通知封面
+  // 首次初始化与取播放地址/起代理/建播放器并行执行，初始化完成后补发最新播放状态
+  private ensureMediaSession(): Promise<void> {
     const detail: VideoDetail | null = this.detail;
     if (detail === null) {
-      return;
+      return Promise.resolve();
     }
+    if (this.mediaSessionBvid === detail.bvid && this.mediaInitChain !== null) {
+      return this.mediaInitChain;
+    }
+    this.mediaSessionBvid = detail.bvid;
+    const bvid: string = detail.bvid;
     const ctx: common.UIAbilityContext = getContext(this) as common.UIAbilityContext;
-    await this.media.init(
-      ctx,
-      detail.bvid,
-      detail.title,
-      detail.ownerName,
-      detail.duration * 1000,
-      detail.pic,
-      (): void => {
-        this.togglePlay();
-      },
-      (): void => {
-        if (this.avPlayer !== null) {
-          this.avPlayer.pause();
+    const run = async (): Promise<void> => {
+      const runStart: number = Date.now();
+      await this.media.init(
+        ctx,
+        detail.bvid,
+        detail.title,
+        detail.ownerName,
+        detail.duration * 1000,
+        detail.pic,
+        (): void => {
+          this.togglePlay();
+        },
+        (): void => {
+          if (this.avPlayer !== null) {
+            this.avPlayer.pause();
+          }
+        },
+        (timeMs: number): void => {
+          this.seekTo(timeMs);
+        },
+        (): void => {
+          if (this.avPlayer !== null) {
+            this.avPlayer.pause();
+          }
+          void this.media.stopBackgroundTask();
         }
-      },
-      (timeMs: number): void => {
-        this.seekTo(timeMs);
-      },
-      (): void => {
-        if (this.avPlayer !== null) {
-          this.avPlayer.pause();
-        }
-        void this.media.stopBackgroundTask();
-      }
-    );
+      );
+      console.info('BiliLite', `[perf] media-session ready ${Date.now() - runStart}ms bvid=${bvid}`);
+    };
+    const previous: Promise<void> = this.mediaInitChain ?? Promise.resolve();
+    const next: Promise<void> = previous.then(run).catch((e: Error): void => {
+      console.info('BiliLite', `media session init failed: ${JSON.stringify(e)}`);
+    });
+    this.mediaInitChain = next;
+    return next;
   }
 
   private beginPlayFlow(trigger: string): void {
@@ -666,8 +689,13 @@ struct VideoPage {
     this.followBusy = false;
     try {
       this.detail = await getVideoInfo(this.bvid);
-      const detailAt: number = Date.now();
-      console.info('BiliLite', `[perf] video-info ${detailAt - loadStartAt}ms bvid=${this.bvid}`);
+      if (this.detail.pic.length > 0) {
+        this.routePic = this.detail.pic;
+      }
+      if (this.detail.title.length > 0) {
+        this.routeTitle = this.detail.title;
+      }
+      console.info('BiliLite', `[perf] video-info ${Date.now() - loadStartAt}ms bvid=${this.bvid}`);
       this.blocked = this.detail.ownerMid > 0 && Blacklist.contains(this.detail.ownerMid);
       void this.loadFollowState(this.detail.ownerMid);
       this.parts = this.detail.parts;
@@ -706,20 +734,17 @@ struct VideoPage {
       this.currentCid = this.parts.length > 0 ? this.parts[targetIndex].cid : this.detail.cid;
       this.pendingResumeMs = PlaybackProgress.resumePosition(this.currentCid);
       this.applyPartDimensions(targetIndex);
-      await this.initMediaSession();
-      console.info('BiliLite', `[perf] media-session ${Date.now() - detailAt}ms`);
       this.qualityIndex = 0;
       if (autoPlay) {
         // 主动切换合集剧集 / 重试：直接加载并起播
         await this.startFromQuality(0);
       } else {
-        // 首次进入只展示封面与详情，不请求播放地址、不创建播放器
+        // 首次进入只展示封面与详情，不请求播放地址、不创建播放器、不初始化媒体会话
         this.loading = false;
         this.showControls = true;
         const part: VideoPart | null = this.currentPart();
         const durSec: number = part !== null && part.duration > 0 ? part.duration : (this.detail.duration ?? 0);
         this.durationMs = durSec * 1000;
-        this.media.setPaused(0, true);
         console.info('BiliLite', `[perf] cover-ready ${Date.now() - loadStartAt}ms`);
       }
       if (this.partExpanded && this.parts.length > 1 && targetIndex > 0) {
@@ -767,13 +792,21 @@ struct VideoPage {
     return `下一P · ${title}`;
   }
 
+  private coverPic(): string {
+    const detail: VideoDetail | null = this.detail;
+    if (detail !== null && detail.pic.length > 0) {
+      return detail.pic;
+    }
+    return this.routePic;
+  }
+
   private playerTitle(): string {
     const part: VideoPart | null = this.currentPart();
     if (this.parts.length > 1 && part !== null) {
       const name: string = part.part.length > 0 ? part.part : (this.detail?.title ?? '');
       return `P${part.page} · ${name}`;
     }
-    return this.detail?.title ?? '加载中...';
+    return this.detail?.title ?? (this.routeTitle.length > 0 ? this.routeTitle : '加载中...');
   }
 
   // 当前视频在合集里的位置：优先按 bvid 匹配
@@ -919,6 +952,8 @@ struct VideoPage {
     this.parts = [];
     this.seasonIndex = index;
     this.bvid = ep.bvid;
+    this.routePic = ep.cover;
+    this.routeTitle = ep.title;
     this.releasePlayer();
     void this.proxy.stop();
     this.beginPlayFlow('season');
@@ -970,22 +1005,34 @@ struct VideoPage {
     this.showControls = true;
     this.clearHideTimer();
     this.media.setPreparing();
-    await this.proxy.stop();
+    // 首播链路并行：媒体会话初始化、停止旧代理、取播放地址、创建播放器同时进行
+    const sessionTask: Promise<void> = this.ensureMediaSession();
+    const stopTask: Promise<void> = this.proxy.stop();
+    let playerPromise: Promise<media.AVPlayer> | null = null;
     try {
+      const created: Promise<media.AVPlayer> = media.createAVPlayer();
+      playerPromise = created;
       const source: PlaySource = await getPlayUrl(this.bvid, this.currentCid, QUALITY_LIST[index]);
       if (epoch !== this.loadEpoch) {
+        this.disposePlayerPromise(created);
         return;
       }
+      await stopTask;
       const urlAt: number = Date.now();
       const localUrl: string = await this.proxy.start(source.url, `https://www.bilibili.com/video/${this.bvid}`);
       if (epoch !== this.loadEpoch) {
+        this.disposePlayerPromise(created);
         await this.proxy.stop();
         return;
       }
+      await sessionTask;
       console.info('BiliLite',
         `[perf] playurl=${urlAt - stepAt}ms proxy=${Date.now() - urlAt}ms total=${this.playElapsed()}ms`);
-      await this.openStreamPlayer(localUrl, epoch);
+      await this.openStreamPlayer(localUrl, epoch, created);
     } catch (e) {
+      if (playerPromise !== null) {
+        this.disposePlayerPromise(playerPromise);
+      }
       console.info('BiliLite', `quality ${QUALITY_LIST[index]} failed: ${JSON.stringify(e)}`);
       await this.proxy.stop();
       if (epoch === this.loadEpoch) {
@@ -994,9 +1041,27 @@ struct VideoPage {
     }
   }
 
-  private async openStreamPlayer(localUrl: string, epoch: number): Promise<void> {
+  // 提前创建的播放器如果没被播放流程接管，需要主动释放
+  private disposePlayerPromise(playerPromise: Promise<media.AVPlayer>): void {
+    playerPromise.then((player: media.AVPlayer): void => {
+      if (this.avPlayer === player) {
+        return;
+      }
+      try {
+        player.release();
+      } catch (e) {
+        console.info('BiliLite', `release pending player failed: ${JSON.stringify(e)}`);
+      }
+    }).catch((): void => {});
+  }
+
+  private async openStreamPlayer(
+    localUrl: string,
+    epoch: number,
+    playerPromise: Promise<media.AVPlayer>
+  ): Promise<void> {
     this.releasePlayer();
-    const player: media.AVPlayer = await media.createAVPlayer();
+    const player: media.AVPlayer = await playerPromise;
     this.avPlayer = player;
 
     player.on('stateChange', (state: media.AVPlayerState, reason: media.StateChangeReason): void => {
@@ -1525,8 +1590,8 @@ struct VideoPage {
         }
       })
 
-    if (this.showCover && (this.detail?.pic ?? '').length > 0) {
-      Image(imageThumb(this.detail?.pic ?? '', 1280, 720))
+    if (this.showCover && this.coverPic().length > 0) {
+      Image(imageThumb(this.coverPic(), 1280, 720))
         .width('100%')
         .height('100%')
         .objectFit(ImageFit.Cover)

@@ -255,7 +255,10 @@ export struct SearchTab {
     .margin({ top: 5, bottom: 5 })
     .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.97 })
     .onClick((): void => {
-      router.pushUrl({ url: 'pages/VideoPage', params: { bvid: item.bvid } });
+      router.pushUrl({
+        url: 'pages/VideoPage',
+        params: { bvid: item.bvid, cover: item.pic, title: item.title }
+      });
     })
   }
 
