@@ -94,7 +94,7 @@ v1.3.0 完成了一轮针对性的性能优化，完整的数据、日志埋点�
 
 GitHub Releases 中提供未签名的 HAP 包（`BiliLiteOHOS-<版本>-unsigned.hap`）。鸿蒙应用需要签名后才能安装，未签名包无法直接安装到设备，可以通过以下方式使用：
 
-1. 打开 [AutoSign](https://github.com/AceDroidX/AutoSign) 等鸿蒙签名工具，登录华为账号后对下载的 HAP 签名，再安装到设备。
+1. 使用 AutoSign 等鸿蒙签名工具，登录华为账号后对下载的 HAP 签名，再安装到设备。
 2. 或者克隆仓库，使用 DevEco Studio 打开，在 `File > Project Structure > Signing Configs` 勾选自动签名后直接 Run。
 3. 也可以用命令行构建（需先配置好本机签名）：
 
