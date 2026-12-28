@@ -45,14 +45,20 @@ class ThemeStore {
   private chromeQueue: Promise<void> = Promise.resolve();
   private appliedSignature: string = '';
   private appliedFullscreen: boolean | null = null;
+  private initPromise: Promise<void> | null = null;
 
-  async init(context: Context): Promise<void> {
-    this.context = context;
-    if (this.pref === null) {
-      this.pref = await preferences.getPreferences(context, STORE_NAME);
-      this.primary = this.pref.getSync('primary', DEFAULT_PRIMARY) as string;
-      this.dark = this.pref.getSync('dark', true) as boolean;
+  init(context: Context): Promise<void> {
+    if (this.initPromise === null) {
+      this.initPromise = this.load(context);
     }
+    return this.initPromise;
+  }
+
+  private async load(context: Context): Promise<void> {
+    this.context = context;
+    this.pref = await preferences.getPreferences(context, STORE_NAME);
+    this.primary = this.pref.getSync('primary', DEFAULT_PRIMARY) as string;
+    this.dark = this.pref.getSync('dark', true) as boolean;
     this.applyColorMode();
     this.sync();
   }

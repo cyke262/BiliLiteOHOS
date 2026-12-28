@@ -12,6 +12,21 @@ const MIXIN_KEY_ENC_TAB: number[] = [
 ];
 
 let cachedMixinKey: string = '';
+// 并发去重与短期缓存：避免启动阶段重复请求 /spi、/nav 和重复校验登录态
+let buvidPromise: Promise<void> | null = null;
+let mixinKeyPromise: Promise<string> | null = null;
+let navInFlight: Promise<NavResp> | null = null;
+let navInFlightCookie: string = '';
+let navCachedBody: NavResp | null = null;
+let navCachedCookie: string = '';
+let navCachedAt: number = 0;
+let loginCheckInFlight: Promise<boolean> | null = null;
+let loginCheckCookie: string = '';
+let loginCheckedCookie: string = '';
+let loginCheckedAt: number = 0;
+let loginCheckedResult: boolean = false;
+const LOGIN_CHECK_TTL_MS: number = 5 * 60 * 1000;
+const NAV_CACHE_TTL_MS: number = 60 * 1000;
 
 export interface VideoItem {
   bvid: string;
@@ -304,9 +319,11 @@ function getMixinKey(orig: string): string {
 export async function getText(url: string, referer: string = 'https://www.bilibili.com/'): Promise<string> {
   const req: http.HttpRequest = http.createHttp();
   try {
+    const header: Record<string, string> = Session.getHeaders(referer);
+    header['Accept-Encoding'] = 'gzip';
     const resp: http.HttpResponse = await req.request(url, {
       method: http.RequestMethod.GET,
-      header: Session.getHeaders(referer),
+      header: header,
       expectDataType: http.HttpDataType.STRING,
       connectTimeout: 15000,
       readTimeout: 20000
@@ -328,6 +345,7 @@ export async function postForm(url: string, form: Record<string, string>,
     }
     const header: Record<string, string> = Session.getHeaders(referer);
     header['Content-Type'] = 'application/x-www-form-urlencoded';
+    header['Accept-Encoding'] = 'gzip';
     if (origin.length > 0) {
       header['Origin'] = origin;
     }
@@ -345,31 +363,72 @@ export async function postForm(url: string, form: Record<string, string>,
   }
 }
 
-export async function ensureBuvid(): Promise<void> {
-  if (Session.buvid3.length > 0) {
-    return;
-  }
+async function doEnsureBuvid(): Promise<void> {
   try {
     const text: string = await getText('https://api.bilibili.com/x/frontend/finger/spi');
     const body: SpiResp = JSON.parse(text) as SpiResp;
     if (body.code === 0 && body.data !== undefined) {
-      await Session.saveBuvid(body.data.b_3 ?? '', body.data.b_4 ?? '');
+      const b3: string = body.data.b_3 ?? '';
+      if (b3.length > 0) {
+        await Session.saveBuvid(b3, body.data.b_4 ?? '');
+      }
     }
   } catch (e) {
     console.info('BiliApi', `ensureBuvid failed: ${JSON.stringify(e)}`);
   }
 }
 
-async function fetchMixinKey(): Promise<string> {
-  if (cachedMixinKey.length > 0) {
-    return cachedMixinKey;
+export async function ensureBuvid(): Promise<void> {
+  if (Session.buvid3.length > 0) {
+    return;
   }
-  const text: string = await getText('https://api.bilibili.com/x/web-interface/nav');
-  const body: NavResp = JSON.parse(text) as NavResp;
+  if (buvidPromise !== null) {
+    await buvidPromise;
+    return;
+  }
+  buvidPromise = doEnsureBuvid();
+  try {
+    await buvidPromise;
+  } finally {
+    buvidPromise = null;
+  }
+}
+
+// 同一个 /nav 响应同时承载登录态和 WBI 签名 key，合并请求并短期缓存（按 Cookie 区分）
+async function fetchNavBody(force: boolean = false): Promise<NavResp> {
+  const cookie: string = Session.cookie;
+  if (!force && navInFlight !== null && navInFlightCookie === cookie) {
+    return navInFlight;
+  }
+  if (!force && navCachedBody !== null && navCachedCookie === cookie &&
+    Date.now() - navCachedAt < NAV_CACHE_TTL_MS) {
+    return navCachedBody;
+  }
+  const task: Promise<NavResp> = (async (): Promise<NavResp> => {
+    const text: string = await getText('https://api.bilibili.com/x/web-interface/nav');
+    return JSON.parse(text) as NavResp;
+  })();
+  navInFlight = task;
+  navInFlightCookie = cookie;
+  try {
+    const body: NavResp = await task;
+    navCachedBody = body;
+    navCachedCookie = cookie;
+    navCachedAt = Date.now();
+    return body;
+  } finally {
+    if (navInFlight === task) {
+      navInFlight = null;
+      navInFlightCookie = '';
+    }
+  }
+}
+
+function cacheMixinKeyFromNav(body: NavResp): string {
   const img: string = body.data?.wbi_img?.img_url ?? '';
   const sub: string = body.data?.wbi_img?.sub_url ?? '';
   if (img.length === 0 || sub.length === 0) {
-    throw new Error('empty wbi keys');
+    return '';
   }
   const keyOf = (u: string): string => {
     const part: string = u.split('/').pop() ?? '';
@@ -377,6 +436,41 @@ async function fetchMixinKey(): Promise<string> {
   };
   cachedMixinKey = getMixinKey(keyOf(img) + keyOf(sub));
   return cachedMixinKey;
+}
+
+async function fetchMixinKey(): Promise<string> {
+  if (cachedMixinKey.length > 0) {
+    return cachedMixinKey;
+  }
+  if (mixinKeyPromise !== null) {
+    return mixinKeyPromise;
+  }
+  const task: Promise<string> = (async (): Promise<string> => {
+    const body: NavResp = await fetchNavBody(false);
+    const key: string = cacheMixinKeyFromNav(body);
+    if (key.length === 0) {
+      throw new Error('empty wbi keys');
+    }
+    return key;
+  })();
+  mixinKeyPromise = task;
+  try {
+    return await task;
+  } finally {
+    if (mixinKeyPromise === task) {
+      mixinKeyPromise = null;
+    }
+  }
+}
+
+// 启动后空闲预热：提前拿 buvid 与 WBI key，首次搜索不必串行等前置请求
+export function warmUpStartup(): void {
+  void ensureBuvid();
+  if (cachedMixinKey.length === 0 && mixinKeyPromise === null) {
+    void fetchMixinKey().catch((e: Error): void => {
+      console.info('BiliApi', `wbi preload failed: ${JSON.stringify(e)}`);
+    });
+  }
 }
 
 function appendParam(pairs: string[], key: string, value: string): void {
@@ -404,8 +498,14 @@ async function wbiGet(path: string, params: Record<string, string>,
     lastText = await getText(`https://api.bilibili.com${path}?${query}&w_rid=${wRid}`, referer);
     const body: BaseResp = JSON.parse(lastText) as BaseResp;
     if (body.code === -352 || body.code === -403 || body.code === -412) {
+      // 签名或 buvid 失效：同时清掉 key 缓存和 /nav 缓存，下一轮重新获取
       cachedMixinKey = '';
+      mixinKeyPromise = null;
+      navCachedBody = null;
+      navCachedCookie = '';
+      navCachedAt = 0;
       await Session.saveBuvid('', '');
+      await ensureBuvid();
       continue;
     }
     return lastText;
@@ -434,15 +534,41 @@ function cleanHtml(text: string): string {
     .replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 }
 
-export async function checkLogin(): Promise<boolean> {
-  const text: string = await getText('https://api.bilibili.com/x/web-interface/nav');
-  const body: NavResp = JSON.parse(text) as NavResp;
+async function doCheckLogin(force: boolean): Promise<boolean> {
+  const body: NavResp = await fetchNavBody(force);
+  cacheMixinKeyFromNav(body);
   if (body.code === 0 && body.data !== undefined && body.data.isLogin === true) {
     await Session.saveUser(body.data.uname ?? '', String(body.data.mid ?? ''), body.data.face ?? '');
     return true;
   }
   await Session.saveUser('', '', '');
   return false;
+}
+
+export async function checkLogin(force: boolean = false): Promise<boolean> {
+  const cookie: string = Session.cookie;
+  if (!force && loginCheckInFlight !== null && loginCheckCookie === cookie) {
+    return loginCheckInFlight;
+  }
+  if (!force && loginCheckedCookie === cookie && loginCheckedAt > 0 &&
+    Date.now() - loginCheckedAt < LOGIN_CHECK_TTL_MS) {
+    return loginCheckedResult;
+  }
+  const task: Promise<boolean> = doCheckLogin(force);
+  loginCheckInFlight = task;
+  loginCheckCookie = cookie;
+  try {
+    const ok: boolean = await task;
+    loginCheckedCookie = cookie;
+    loginCheckedResult = ok;
+    loginCheckedAt = Date.now();
+    return ok;
+  } finally {
+    if (loginCheckInFlight === task) {
+      loginCheckInFlight = null;
+      loginCheckCookie = '';
+    }
+  }
 }
 
 export async function searchVideos(keyword: string, page: number = 1): Promise<VideoItem[]> {

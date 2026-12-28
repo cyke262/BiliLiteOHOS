@@ -21,15 +21,18 @@ export interface ProgressEntry {
 class PlaybackProgressStore {
   private pref: preferences.Preferences | null = null;
   private entries: ProgressEntry[] = [];
-  private loaded: boolean = false;
+  private initPromise: Promise<void> | null = null;
   private dirty: boolean = false;
   private flushTimer: number = -1;
 
-  async init(context: Context): Promise<void> {
-    if (this.loaded) {
-      return;
+  init(context: Context): Promise<void> {
+    if (this.initPromise === null) {
+      this.initPromise = this.load(context);
     }
-    this.loaded = true;
+    return this.initPromise;
+  }
+
+  private async load(context: Context): Promise<void> {
     try {
       this.pref = await preferences.getPreferences(context, STORE_NAME);
       const raw: string = this.pref.getSync(RECORDS_KEY, '[]') as string;

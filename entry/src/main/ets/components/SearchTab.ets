@@ -1,5 +1,5 @@
 import { router } from '@kit.ArkUI';
-import { ensureBuvid, checkLogin, searchVideos, searchUsers, VideoItem, UpUser } from '../common/BiliApi';
+import { checkLogin, warmUpStartup, searchVideos, searchUsers, VideoItem, UpUser } from '../common/BiliApi';
 import { Session } from '../common/Session';
 import { Theme } from '../common/Theme';
 import { Blacklist } from '../common/Blacklist';
@@ -47,7 +47,7 @@ export struct SearchTab {
     await Theme.init(getContext(this));
     await Session.init(getContext(this));
     this.userName = Session.user.name;
-    void ensureBuvid();
+    void warmUpStartup();
     if (Session.isLoggedIn) {
       void checkLogin().then((ok: boolean): void => {
         this.userName = ok ? Session.user.name : '';

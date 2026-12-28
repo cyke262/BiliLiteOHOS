@@ -10,15 +10,20 @@ export class LoginUser {
 
 class SessionStore {
   private pref: preferences.Preferences | null = null;
+  private initPromise: Promise<void> | null = null;
   cookie: string = '';
   buvid3: string = '';
   buvid4: string = '';
   user: LoginUser = new LoginUser();
 
-  async init(context: Context): Promise<void> {
-    if (this.pref !== null) {
-      return;
+  init(context: Context): Promise<void> {
+    if (this.initPromise === null) {
+      this.initPromise = this.load(context);
     }
+    return this.initPromise;
+  }
+
+  private async load(context: Context): Promise<void> {
     this.pref = await preferences.getPreferences(context, STORE_NAME);
     this.cookie = this.pref.getSync('cookie', '') as string;
     this.buvid3 = this.pref.getSync('buvid3', '') as string;
@@ -57,6 +62,9 @@ class SessionStore {
   }
 
   async saveBuvid(buvid3: string, buvid4: string): Promise<void> {
+    if (this.buvid3 === buvid3 && this.buvid4 === buvid4) {
+      return;
+    }
     this.buvid3 = buvid3;
     this.buvid4 = buvid4;
     if (this.pref !== null) {
@@ -67,6 +75,9 @@ class SessionStore {
   }
 
   async saveUser(name: string, mid: string, face: string): Promise<void> {
+    if (this.user.name === name && this.user.mid === mid && this.user.face === face) {
+      return;
+    }
     this.user.name = name;
     this.user.mid = mid;
     this.user.face = face;

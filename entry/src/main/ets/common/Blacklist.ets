@@ -17,16 +17,24 @@ class BlacklistStore {
   private loadingKey: string = '';
   private mutationVersion: number = 0;
   private revision: number = 0;
+  private prefPromise: Promise<void> | null = null;
 
-  private async ensurePref(context: Context): Promise<void> {
+  private ensurePref(context: Context): Promise<void> {
     if (this.pref !== null) {
-      return;
+      return Promise.resolve();
     }
-    try {
-      this.pref = await preferences.getPreferences(context, STORE_NAME);
-    } catch (e) {
-      console.info('BiliLite', `blacklist pref open failed: ${JSON.stringify(e)}`);
+    if (this.prefPromise === null) {
+      this.prefPromise = (async (): Promise<void> => {
+        try {
+          this.pref = await preferences.getPreferences(context, STORE_NAME);
+        } catch (e) {
+          console.info('BiliLite', `blacklist pref open failed: ${JSON.stringify(e)}`);
+        } finally {
+          this.prefPromise = null;
+        }
+      })();
     }
+    return this.prefPromise;
   }
 
   // 切换账号时换用该账号自己缓存的名单，避免串号

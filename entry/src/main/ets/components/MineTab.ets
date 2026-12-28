@@ -1,7 +1,7 @@
 import { router } from '@kit.ArkUI';
 import {
   checkLogin,
-  ensureBuvid,
+  warmUpStartup,
   getFollowFeed,
   getFollowings,
   getHistory,
@@ -106,7 +106,7 @@ export struct MineTab {
     await Theme.init(getContext(this));
     await Session.init(getContext(this));
     this.syncUser();
-    void ensureBuvid();
+    void warmUpStartup();
     if (this.loggedIn) {
       void this.verifyLogin();
       this.loadCurrent();
@@ -129,7 +129,7 @@ export struct MineTab {
     }
     if (this.userMid !== prevMid) {
       this.resetData();
-      void ensureBuvid();
+      void warmUpStartup();
       this.loadCurrent();
     }
   }

@@ -5,12 +5,18 @@ const STORE_NAME: string = 'bililite_play';
 class PlaySettingsStore {
   private pref: preferences.Preferences | null = null;
   private backgroundPlay: boolean = false;
+  private initPromise: Promise<void> | null = null;
 
-  async init(context: Context): Promise<void> {
-    if (this.pref === null) {
-      this.pref = await preferences.getPreferences(context, STORE_NAME);
-      this.backgroundPlay = this.pref.getSync('backgroundPlay', false) as boolean;
+  init(context: Context): Promise<void> {
+    if (this.initPromise === null) {
+      this.initPromise = this.load(context);
     }
+    return this.initPromise;
+  }
+
+  private async load(context: Context): Promise<void> {
+    this.pref = await preferences.getPreferences(context, STORE_NAME);
+    this.backgroundPlay = this.pref.getSync('backgroundPlay', false) as boolean;
     AppStorage.setOrCreate('bgPlayEnabled', this.backgroundPlay);
   }
 
