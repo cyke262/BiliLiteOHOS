@@ -22,11 +22,23 @@
 | --- | --- | --- |
 | 安装包（signed HAP） | 约 **1.2 MB** | 约 **33.5 MB** |
 | 源码体积（不含构建产物） | 约 **0.28 MB**，38 个文件 | `lib` 19 MB + `assets` 8.1 MB |
-| 业务代码 | 19 个 `.ets`，约 8,400 行 | 1,408 个 `.dart`，约 46 万行 |
+| 业务代码 | 21 个 `.ets`，约 8,600 行 | 1,408 个 `.dart`，约 46 万行 |
 | 第三方依赖 | 0 | Flutter 引擎及大量 pub 包 |
 
 - 安装包体积约为历史版本的 **1/28**，减小 **96%** 以上。
 - 没有内置渲染引擎和庞大的资源包，安装快、占空间小、内存压力低。
+
+## 性能
+
+v1.3.0 完成了一轮针对性的性能优化，完整的数据、日志埋点与复现方式见 [PERFORMANCE.md](./PERFORMANCE.md)。
+
+- 视频代理改为流式转发：收到上游响应头即开始下发，修复后缀 Range，拖动进度或退出时立即取消上游下载。
+- 图片按显示尺寸请求缩略图：同一张封面原图 651 KB，列表缩略图 5.3 KB，详情封面 20.7 KB；8 个长列表改用 `LazyForEach`。
+- 首播链路并行化、媒体会话延迟到点击播放时再初始化；列表跳转带入封面，进入详情页可立即显示。
+- 心跳与进度保存间隔 5 秒改为 15 秒，播放进度界面刷新按 500ms 节流且控制栏隐藏时不刷新。
+- 启动初始化与登录校验并发去重并缓存，启动预热 buvid / WBI key，JSON 请求启用 gzip。
+
+真机实测点击播放后 `playurl` 约 160ms、`player initialized` 约 180ms、首帧约 1.7 秒（主要耗时在 CDN 数据到达）。
 
 ## 功能
 
@@ -78,21 +90,19 @@
 - 账号登录 / 退出。
 - 版本信息。
 
-## 构建与运行
+## 下载与安装
 
-环境要求：DevEco Studio 及 HarmonyOS SDK，`targetSdkVersion 26.0.0`，`compatibleSdkVersion 6.0.2(22)`。
+GitHub Releases 中提供未签名的 HAP 包（`BiliLiteOHOS-<版本>-unsigned.hap`）。鸿蒙应用需要签名后才能安装，未签名包无法直接安装到设备，可以通过以下方式使用：
 
-1. 使用 DevEco Studio 打开工程。
-2. 在 `File > Project Structure > Signing Configs` 中勾选自动签名，生成自己的调试签名（签名配置不提交到仓库）。
-3. 连接鸿蒙设备或模拟器，点击 Run 即可安装运行。
-
-也可以使用命令行构建（需先配置好本机签名）：
+1. 打开 [AutoSign](https://github.com/AceDroidX/AutoSign) 等鸿蒙签名工具，登录华为账号后对下载的 HAP 签名，再安装到设备。
+2. 或者克隆仓库，使用 DevEco Studio 打开，在 `File > Project Structure > Signing Configs` 勾选自动签名后直接 Run。
+3. 也可以用命令行构建（需先配置好本机签名）：
 
 ```bash
 hvigorw assembleHap --mode module -p product=default --no-daemon
 ```
 
-构建产物位于 `entry/build/default/outputs/default/`。
+构建产物位于 `entry/build/default/outputs/default/`，其中 `entry-default-signed.hap` 可直接安装，`entry-default-unsigned.hap` 为未签名版本。
 
 ## 项目结构
 
