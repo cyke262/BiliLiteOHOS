@@ -3,6 +3,7 @@ import { display, router, window } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { fileIo } from '@kit.CoreFileKit';
 import { common } from '@kit.AbilityKit';
+import { ArrayDataSource } from '../common/ArrayDataSource';
 import { getVideoInfo, getPlayUrl, reportHeartbeat, modifyRelation, getFollowed, setFollow, PlaySource,
   VideoDetail, VideoPart, UgcSeason, SeasonEpisode, SeasonSection } from '../common/BiliApi';
 import { Session } from '../common/Session';
@@ -88,6 +89,7 @@ struct VideoPage {
   // 待播状态显示视频封面；开始播放后才揭掉封面露出播放器画面
   @State showCover: boolean = true;
 
+  private partSource: ArrayDataSource<VideoPart> = new ArrayDataSource<VideoPart>();
   private controller: XComponentController = new XComponentController();
   private avPlayer: media.AVPlayer | null = null;
   private playerInitialized: boolean = false;
@@ -716,6 +718,7 @@ struct VideoPage {
       this.blocked = this.detail.ownerMid > 0 && Blacklist.contains(this.detail.ownerMid);
       void this.loadFollowState(this.detail.ownerMid);
       this.parts = this.detail.parts;
+      this.partSource.setItems(this.parts);
       this.season = this.detail.season;
       this.seasonIndex = this.resolveSeasonIndex(this.detail.season);
       let targetIndex: number = 0;
@@ -967,6 +970,7 @@ struct VideoPage {
     this.fullscreenFitCrop = false;
     this.partIndex = 0;
     this.parts = [];
+    this.partSource.setItems(this.parts);
     this.seasonIndex = index;
     this.bvid = ep.bvid;
     this.routePic = ep.cover;
@@ -1334,7 +1338,7 @@ struct VideoPage {
 
       if (this.partExpanded) {
         Grid() {
-          ForEach(this.parts, (part: VideoPart, index: number): void => {
+          LazyForEach(this.partSource, (part: VideoPart, index: number): void => {
             GridItem() {
               Column({ space: 3 }) {
                 Row() {
