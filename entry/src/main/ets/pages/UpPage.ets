@@ -7,7 +7,7 @@ import { Blacklist } from '../common/Blacklist';
 import { formatPublishDate } from '../common/Formatters';
 import { ArrayDataSource } from '../common/ArrayDataSource';
 import { imageThumb } from '../common/ImageUrl';
-import { AccessBadge } from '../components/AccessBadge';
+import { AccessCornerBadge, AccessTag } from '../components/AccessBadge';
 
 @Entry
 @Component
@@ -206,8 +206,8 @@ struct UpPage {
           .objectFit(ImageFit.Cover)
           .backgroundColor(this.cardAlt)
         if (item.access !== 0) {
-          AccessBadge({ access: item.access })
-            .position({ left: 6, top: 6 })
+          AccessCornerBadge({ access: item.access })
+            .position({ left: 0, top: 0 })
         }
         Text(item.duration)
           .fontSize(10)
@@ -243,6 +243,10 @@ struct UpPage {
           Text(`${this.formatPlay(item.play)} 播放`)
             .fontSize(12)
             .fontColor(this.primary)
+          if (item.access !== 0) {
+            AccessTag({ access: item.access })
+              .margin({ left: 4 })
+          }
         }
         .alignItems(VerticalAlign.Center)
       }

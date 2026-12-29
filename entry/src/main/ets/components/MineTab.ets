@@ -29,7 +29,7 @@ import {
 import { formatCount, formatDurationSec, formatHistoryTime } from '../common/Formatters';
 import { ArrayDataSource } from '../common/ArrayDataSource';
 import { imageThumb } from '../common/ImageUrl';
-import { AccessBadge } from './AccessBadge';
+import { AccessCornerBadge, AccessTag } from './AccessBadge';
 
 @Component
 export struct MineTab {
@@ -817,8 +817,8 @@ export struct MineTab {
               .objectFit(ImageFit.Cover)
               .backgroundColor(this.cardAlt)
             if (item.access !== 0) {
-              AccessBadge({ access: item.access })
-                .position({ left: 6, top: 6 })
+              AccessCornerBadge({ access: item.access })
+                .position({ left: 0, top: 0 })
             }
             if (item.duration.length > 0) {
               Text(item.duration)
@@ -843,6 +843,9 @@ export struct MineTab {
               .maxLines(2)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .width('100%')
+            if (item.access !== 0) {
+              AccessTag({ access: item.access })
+            }
             if (item.play.length > 0) {
               Row({ space: 4 }) {
                 SymbolGlyph($r('sys.symbol.play_fill'))
@@ -1131,8 +1134,8 @@ export struct MineTab {
           .objectFit(ImageFit.Cover)
           .backgroundColor(this.cardAlt)
         if (item.access !== 0) {
-          AccessBadge({ access: item.access })
-            .position({ left: 6, top: 6 })
+          AccessCornerBadge({ access: item.access })
+            .position({ left: 0, top: 0 })
         }
         if (item.duration > 0) {
           Text(formatDurationSec(item.duration))
@@ -1167,12 +1170,19 @@ export struct MineTab {
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
-        Text(item.authorName.length > 0 ? item.authorName : 'B 站视频')
-          .fontSize(12)
-          .fontColor(this.sub)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .width('100%')
+        Row({ space: 6 }) {
+          if (item.access !== 0) {
+            AccessTag({ access: item.access })
+          }
+          Text(item.authorName.length > 0 ? item.authorName : 'B 站视频')
+            .fontSize(12)
+            .fontColor(this.sub)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1)
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
         Row({ space: 6 }) {
           Text(formatHistoryTime(item.viewAt))
             .fontSize(10)
@@ -1450,8 +1460,8 @@ export struct MineTab {
           .objectFit(ImageFit.Cover)
           .backgroundColor(this.cardAlt)
         if (item.access !== 0) {
-          AccessBadge({ access: item.access })
-            .position({ left: 6, top: 6 })
+          AccessCornerBadge({ access: item.access })
+            .position({ left: 0, top: 0 })
         }
         if (item.duration.length > 0) {
           Text(item.duration)
@@ -1484,9 +1494,15 @@ export struct MineTab {
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
-        Text(`${formatCount(item.play)} 播放`)
-          .fontSize(11)
-          .fontColor(this.primary)
+        Row({ space: 6 }) {
+          Text(`${formatCount(item.play)} 播放`)
+            .fontSize(11)
+            .fontColor(this.primary)
+          if (item.access !== 0) {
+            AccessTag({ access: item.access })
+          }
+        }
+        .alignItems(VerticalAlign.Center)
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
