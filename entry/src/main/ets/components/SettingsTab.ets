@@ -5,6 +5,7 @@ import { Session } from '../common/Session';
 import { Blacklist } from '../common/Blacklist';
 import { Theme, THEME_PRESETS, ThemePreset } from '../common/Theme';
 import { PlaySettings } from '../common/PlaySettings';
+import { CdnPicker, CDN_OPTIONS, CdnOption, CdnResult } from '../common/CdnPicker';
 
 @Component
 export struct SettingsTab {
@@ -24,15 +25,99 @@ export struct SettingsTab {
   @State cacheSize: string = '0 B';
   @State toastMsg: string = '';
   @State backgroundPlay: boolean = false;
+  @State cdnHost: string = '';
+  @State cdnPanel: boolean = false;
+  @State cdnTesting: boolean = false;
+  @State cdnResults: CdnResult[] = [];
+  @State cdnFastestHost: string = '';
   private toastTimer: number = 0;
 
   async aboutToAppear(): Promise<void> {
     await Theme.init(getContext(this));
     await Session.init(getContext(this));
     await PlaySettings.init(getContext(this));
+    await CdnPicker.init(getContext(this));
     this.backgroundPlay = PlaySettings.isBackgroundPlayEnabled();
+    this.cdnHost = CdnPicker.getSelectedHost();
+    this.cdnResults = CdnPicker.getLastResults();
+    this.cdnFastestHost = this.fastestOf(this.cdnResults);
     this.userName = Session.user.name;
     this.refreshCacheSize();
+  }
+
+  private fastestOf(results: CdnResult[]): string {
+    let host: string = '';
+    let bestMs: number = 999999;
+    for (let i: number = 0; i < results.length; i++) {
+      if (results[i].ok && results[i].ms < bestMs) {
+        bestMs = results[i].ms;
+        host = results[i].host;
+      }
+    }
+    return host;
+  }
+
+  private cdnNameOf(host: string): string {
+    for (let i: number = 0; i < CDN_OPTIONS.length; i++) {
+      if (CDN_OPTIONS[i].host === host) {
+        return CDN_OPTIONS[i].name;
+      }
+    }
+    return '原线路';
+  }
+
+  private cdnResultFor(host: string): CdnResult | null {
+    for (let i: number = 0; i < this.cdnResults.length; i++) {
+      if (this.cdnResults[i].host === host) {
+        return this.cdnResults[i];
+      }
+    }
+    return null;
+  }
+
+  private cdnSpeedText(host: string): string {
+    const r: CdnResult | null = this.cdnResultFor(host);
+    if (r === null) {
+      return this.cdnTesting ? '测速中' : '—';
+    }
+    if (!r.ok) {
+      return '不可用';
+    }
+    return `${r.ms}ms · ${r.speedKb}KB/s`;
+  }
+
+  private cdnSpeedOk(host: string): boolean {
+    const r: CdnResult | null = this.cdnResultFor(host);
+    return r === null || r.ok;
+  }
+
+  private openCdnPanel(): void {
+    this.cdnPanel = true;
+    if (this.cdnResults.length === 0 && !this.cdnTesting) {
+      this.startCdnTest();
+    }
+  }
+
+  private startCdnTest(): void {
+    if (this.cdnTesting) {
+      return;
+    }
+    this.cdnTesting = true;
+    CdnPicker.speedTest().then((results: CdnResult[]): void => {
+      this.cdnResults = results;
+      this.cdnFastestHost = this.fastestOf(results);
+      this.cdnTesting = false;
+    }).catch((e: Error): void => {
+      this.cdnTesting = false;
+      this.showToast(`测速失败：${e.message}`);
+    });
+  }
+
+  private selectCdn(host: string, name: string): void {
+    void CdnPicker.setSelectedHost(host).then((): void => {
+      this.cdnHost = host;
+      this.showToast(host.length === 0 ? '已切换为原线路' : `已选择 ${name}`);
+    });
   }
 
   aboutToDisappear(): void {
@@ -161,6 +246,144 @@ export struct SettingsTab {
     }
   }
 
+  @Builder
+  cdnRow(opt: CdnOption) {
+    Row({ space: 10 }) {
+      Column({ space: 2 }) {
+        Row({ space: 6 }) {
+          Text(opt.name)
+            .fontSize(15)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.text)
+          if (this.cdnHost === opt.host) {
+            SymbolGlyph($r('sys.symbol.checkmark'))
+              .fontSize(14)
+              .fontColor([this.primary])
+          }
+          if (this.cdnFastestHost === opt.host && opt.host !== this.cdnHost) {
+            Text('最快')
+              .fontSize(10)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#FFFFFFFF')
+              .backgroundColor(this.primary)
+              .borderRadius(5)
+              .padding({ left: 5, right: 5, top: 1, bottom: 1 })
+          }
+        }
+        .alignItems(VerticalAlign.Center)
+
+        if (opt.host.length > 0) {
+          Text(opt.host)
+            .fontSize(10)
+            .fontColor(this.sub)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .width('100%')
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+
+      Text(this.cdnSpeedText(opt.host))
+        .fontSize(11)
+        .fontColor(this.cdnSpeedOk(opt.host) ? this.sub : '#FFE05A5A')
+        .maxLines(1)
+    }
+    .width('100%')
+    .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+    .backgroundColor(this.cdnHost === opt.host ? this.soft : this.cardAlt)
+    .borderRadius(14)
+    .margin({ top: 4, bottom: 4 })
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.98 })
+    .onClick((): void => {
+      this.selectCdn(opt.host, opt.name);
+    })
+  }
+
+  @Builder
+  cdnPanelSheet() {
+    Column({ space: 8 }) {
+      Row({ space: 10 }) {
+        Column({ space: 2 }) {
+          Text('CDN 线路')
+            .fontSize(18)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.text)
+          Text('测速约消耗 1 MB 流量，结果仅供参考')
+            .fontSize(12)
+            .fontColor(this.sub)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+
+        if (this.cdnTesting) {
+          Text('测速中…')
+            .fontSize(13)
+            .fontColor(this.sub)
+            .padding({ left: 12, right: 12 })
+        } else {
+          Button(this.cdnResults.length > 0 ? '重新测速' : '开始测速', { type: ButtonType.Capsule })
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .height(34)
+            .fontColor(this.primary)
+            .backgroundColor(this.soft)
+            .padding({ left: 16, right: 16 })
+            .onClick((): void => {
+              this.startCdnTest();
+            })
+        }
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+
+      if (!this.cdnTesting && this.cdnResults.length > 0) {
+        Row({ space: 8 }) {
+          Text(this.cdnFastestHost.length > 0
+            ? `最快：${this.cdnNameOf(this.cdnFastestHost)}`
+            : '暂无可用线路')
+            .fontSize(12)
+            .fontColor(this.sub)
+            .layoutWeight(1)
+          if (this.cdnFastestHost.length > 0 && this.cdnFastestHost !== this.cdnHost) {
+            Button('使用最快线路', { type: ButtonType.Capsule })
+              .fontSize(12)
+              .fontWeight(FontWeight.Medium)
+              .height(30)
+              .fontColor('#FFFFFFFF')
+              .backgroundColor(this.primary)
+              .padding({ left: 14, right: 14 })
+              .onClick((): void => {
+                this.selectCdn(this.cdnFastestHost, this.cdnNameOf(this.cdnFastestHost));
+              })
+          }
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+      }
+
+      Scroll() {
+        Column() {
+          ForEach(CDN_OPTIONS, (opt: CdnOption): void => {
+            this.cdnRow(opt)
+          }, (opt: CdnOption): string => opt.host)
+        }
+        .width('100%')
+      }
+      .constraintSize({ maxHeight: 430 })
+      .width('100%')
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring)
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 16, bottom: 18 + this.bottomInset })
+    .backgroundColor(this.bg)
+    .borderRadius({ topLeft: 24, topRight: 24 })
+    .onClick((): void => {
+      // 拦截点击，避免穿透到遮罩关闭面板
+    })
+  }
+
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
       Column() {
@@ -278,37 +501,71 @@ export struct SettingsTab {
           ListItem() {
             Column() {
               this.groupTitle('播放')
-              Row({ space: 12 }) {
-                this.iconBadge($r('sys.symbol.bolt'))
-                Column({ space: 2 }) {
-                  Text('后台播放')
-                    .fontSize(16)
-                    .fontWeight(FontWeight.Medium)
-                    .fontColor(this.text)
-                  Text('切到后台或离开应用后继续播放')
-                    .fontSize(12)
-                    .fontColor(this.sub)
-                }
-                .alignItems(HorizontalAlign.Start)
-                .layoutWeight(1)
+              Column() {
+                Row({ space: 12 }) {
+                  this.iconBadge($r('sys.symbol.bolt'))
+                  Column({ space: 2 }) {
+                    Text('后台播放')
+                      .fontSize(16)
+                      .fontWeight(FontWeight.Medium)
+                      .fontColor(this.text)
+                    Text('切到后台或离开应用后继续播放')
+                      .fontSize(12)
+                      .fontColor(this.sub)
+                  }
+                  .alignItems(HorizontalAlign.Start)
+                  .layoutWeight(1)
 
-                Toggle({ type: ToggleType.Switch, isOn: this.backgroundPlay })
-                  .selectedColor(this.primary)
-                  .switchPointColor('#FFFFFFFF')
-                  .onChange((isOn: boolean): void => {
-                    this.backgroundPlay = isOn;
-                    void PlaySettings.setBackgroundPlay(isOn).then((): void => {
-                      this.showToast(isOn ? '已开启后台播放' : '已关闭后台播放');
-                    });
-                  })
+                  Toggle({ type: ToggleType.Switch, isOn: this.backgroundPlay })
+                    .selectedColor(this.primary)
+                    .switchPointColor('#FFFFFFFF')
+                    .onChange((isOn: boolean): void => {
+                      this.backgroundPlay = isOn;
+                      void PlaySettings.setBackgroundPlay(isOn).then((): void => {
+                        this.showToast(isOn ? '已开启后台播放' : '已关闭后台播放');
+                      });
+                    })
+                }
+                .width('100%')
+                .height(66)
+                .padding({ left: 16, right: 16 })
+                .alignItems(VerticalAlign.Center)
+
+                this.rowDivider()
+
+                Row({ space: 12 }) {
+                  this.iconBadge($r('sys.symbol.arrow_up_left_and_arrow_down_right'))
+                  Column({ space: 2 }) {
+                    Text('CDN 线路')
+                      .fontSize(16)
+                      .fontWeight(FontWeight.Medium)
+                      .fontColor(this.text)
+                    Text('测速并选择更快的视频节点')
+                      .fontSize(12)
+                      .fontColor(this.sub)
+                  }
+                  .alignItems(HorizontalAlign.Start)
+                  .layoutWeight(1)
+
+                  Text(this.cdnNameOf(this.cdnHost))
+                    .fontSize(14)
+                    .fontColor(this.primary)
+                    .maxLines(1)
+                }
+                .width('100%')
+                .height(66)
+                .padding({ left: 16, right: 16 })
+                .alignItems(VerticalAlign.Center)
+                .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.98 })
+                .onClick((): void => {
+                  this.openCdnPanel();
+                })
               }
               .width('100%')
-              .height(66)
-              .padding({ left: 16, right: 16 })
-              .alignItems(VerticalAlign.Center)
               .backgroundColor(this.card)
               .borderRadius(22)
               .border({ width: 1, color: this.thBorder })
+              .clip(true)
             }
             .width('100%')
           }
@@ -483,6 +740,17 @@ export struct SettingsTab {
       .width('100%')
       .height('100%')
       .backgroundColor(this.bg)
+
+      if (this.cdnPanel) {
+        Column()
+          .width('100%')
+          .height('100%')
+          .backgroundColor('#99000000')
+          .onClick((): void => {
+            this.cdnPanel = false;
+          })
+        this.cdnPanelSheet()
+      }
 
       this.toastView()
     }

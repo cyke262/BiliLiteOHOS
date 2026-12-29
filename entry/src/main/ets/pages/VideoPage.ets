@@ -8,6 +8,7 @@ import { getVideoInfo, getPlayUrl, reportHeartbeat, modifyRelation, getFollowed,
 import { Session } from '../common/Session';
 import { Blacklist } from '../common/Blacklist';
 import { StreamProxy } from '../common/StreamProxy';
+import { CdnPicker } from '../common/CdnPicker';
 import { Theme } from '../common/Theme';
 import { PlaySettings } from '../common/PlaySettings';
 import { PlaybackProgress, ProgressEntry } from '../common/PlaybackProgress';
@@ -1037,14 +1038,17 @@ struct VideoPage {
     try {
       const created: Promise<media.AVPlayer> = media.createAVPlayer();
       playerPromise = created;
+      const referer: string = `https://www.bilibili.com/video/${this.bvid}`;
       const source: PlaySource = await getPlayUrl(this.bvid, this.currentCid, QUALITY_LIST[index]);
       if (epoch !== this.loadEpoch) {
         this.disposePlayerPromise(created);
         return;
       }
+      CdnPicker.rememberSource(source.url, referer);
+      const playUrl: string = CdnPicker.apply(source.url);
       await stopTask;
       const urlAt: number = Date.now();
-      const localUrl: string = await this.proxy.start(source.url, `https://www.bilibili.com/video/${this.bvid}`);
+      const localUrl: string = await this.proxy.start(playUrl, referer);
       if (epoch !== this.loadEpoch) {
         this.disposePlayerPromise(created);
         await this.proxy.stop();
@@ -1052,7 +1056,7 @@ struct VideoPage {
       }
       await sessionTask;
       console.info('BiliLite',
-        `[perf] playurl=${urlAt - stepAt}ms proxy=${Date.now() - urlAt}ms total=${this.playElapsed()}ms`);
+        `[perf] playurl=${urlAt - stepAt}ms proxy=${Date.now() - urlAt}ms total=${this.playElapsed()}ms cdn=${CdnPicker.getSelectedHost()}${CdnPicker.getSelectedHost().length > 0 ? '' : '(default)'}`);
       await this.openStreamPlayer(localUrl, epoch, created);
     } catch (e) {
       if (playerPromise !== null) {

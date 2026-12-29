@@ -3,12 +3,14 @@ import { window } from '@kit.ArkUI';
 import { Session } from '../common/Session';
 import { Theme } from '../common/Theme';
 import { PlaySettings } from '../common/PlaySettings';
+import { CdnPicker } from '../common/CdnPicker';
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     void Session.init(this.context);
     void Theme.init(this.context);
     void PlaySettings.init(this.context);
+    void CdnPicker.init(this.context);
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
