@@ -28,6 +28,54 @@ let loginCheckedResult: boolean = false;
 const LOGIN_CHECK_TTL_MS: number = 5 * 60 * 1000;
 const NAV_CACHE_TTL_MS: number = 60 * 1000;
 
+export enum VideoAccess {
+  None = 0,
+  Charging = 1,
+  Member = 2,
+  Paid = 3
+}
+
+interface AccessBadgeRaw {
+  text?: string;
+}
+
+interface AccessRightsRaw {
+  pay?: number;
+  ugc_pay?: number;
+  arc_pay?: number;
+}
+
+interface AccessFields {
+  is_upower_exclusive?: boolean;
+  is_charging_arc?: boolean;
+  is_chargeable_season?: boolean;
+  is_pay?: number | boolean;
+  is_charge_video?: number;
+  badgepay?: boolean;
+  badge?: AccessBadgeRaw | string | null;
+  rights?: AccessRightsRaw | null;
+}
+
+// 按接口返回的权益字段归类：充电专属 > 大会员专享 > 付费视频
+export function classifyAccess(raw: AccessFields): number {
+  const badge: AccessBadgeRaw | string | null = raw.badge ?? null;
+  const badgeText: string = typeof badge === 'string' ? badge : (badge?.text ?? '');
+  if (raw.is_upower_exclusive === true || raw.is_charging_arc === true ||
+    raw.is_charge_video === 1 || badgeText.includes('充电')) {
+    return VideoAccess.Charging;
+  }
+  const rights: AccessRightsRaw | null = raw.rights ?? null;
+  if (rights?.pay === 1 || badgeText.includes('大会员') || badgeText.includes('会员')) {
+    return VideoAccess.Member;
+  }
+  if (rights?.ugc_pay === 1 || rights?.arc_pay === 1 ||
+    raw.is_pay === 1 || raw.is_pay === true ||
+    raw.is_chargeable_season === true || raw.badgepay === true || badgeText.includes('付费')) {
+    return VideoAccess.Paid;
+  }
+  return VideoAccess.None;
+}
+
 export interface VideoItem {
   bvid: string;
   title: string;
@@ -38,6 +86,7 @@ export interface VideoItem {
   play: number;
   pubdate: number;
   description: string;
+  access: number;
 }
 
 export interface UpUser {
@@ -101,6 +150,7 @@ export interface VideoDetail {
   height: number;
   parts: VideoPart[];
   season: UgcSeason | null;
+  access: number;
 }
 
 export interface PlaySource {
@@ -146,7 +196,7 @@ interface SpiResp extends BaseResp {
   data?: SpiData;
 }
 
-interface SearchResultItem {
+interface SearchResultItem extends AccessFields {
   bvid?: string;
   title?: string;
   pic?: string;
@@ -261,7 +311,7 @@ interface ViewUgcSeasonRaw {
   sections?: ViewSeasonSectionRaw[] | null;
 }
 
-interface ViewData {
+interface ViewData extends AccessFields {
   aid?: number;
   bvid?: string;
   cid?: number;
@@ -599,7 +649,8 @@ export async function searchVideos(keyword: string, page: number = 1): Promise<V
       duration: item.duration ?? '',
       play: item.play ?? 0,
       pubdate: item.pubdate ?? 0,
-      description: cleanHtml(item.description ?? '')
+      description: cleanHtml(item.description ?? ''),
+      access: classifyAccess(item)
     });
   }
   return result;
@@ -866,7 +917,8 @@ export async function getVideoInfo(bvid: string): Promise<VideoDetail> {
     width: mainW,
     height: mainH,
     parts: parts,
-    season: parseSeason(d.ugc_season ?? null)
+    season: parseSeason(d.ugc_season ?? null),
+    access: classifyAccess(d)
   };
 }
 
@@ -946,6 +998,7 @@ export interface FeedItem {
   duration: string;
   play: string;
   images: string[];
+  access: number;
 }
 
 export interface FeedPage {
@@ -982,7 +1035,7 @@ interface FeedStat {
   danmu?: string;
 }
 
-interface FeedArchive {
+interface FeedArchive extends AccessFields {
   bvid?: string;
   aid?: number;
   title?: string;
@@ -1053,7 +1106,7 @@ interface FeedResp extends BaseResp {
   data?: FeedRawData;
 }
 
-interface UpVlistItem {
+interface UpVlistItem extends AccessFields {
   bvid?: string;
   title?: string;
   pic?: string;
@@ -1206,7 +1259,8 @@ function parseFeedItem(raw: FeedRawItem): FeedItem | null {
     cover: normalizeUrl(archive?.cover ?? ''),
     duration: archive?.duration_text ?? '',
     play: archive?.stat?.play ?? '',
-    images: images
+    images: images,
+    access: archive !== undefined ? classifyAccess(archive) : VideoAccess.None
   };
 }
 
@@ -1316,7 +1370,8 @@ export async function getUpVideos(mid: string, page: number = 1): Promise<VideoI
       duration: (item.length ?? '').length > 0 ? (item.length ?? '') : formatSeconds(item.duration ?? 0),
       play: item.play ?? 0,
       pubdate: item.created ?? 0,
-      description: cleanHtml(item.description ?? '')
+      description: cleanHtml(item.description ?? ''),
+      access: classifyAccess(item)
     });
   }
   return result;
@@ -1333,6 +1388,7 @@ export interface HistoryItem {
   progress: number;
   duration: number;
   business: string;
+  access: number;
 }
 
 export interface HistoryPage {
@@ -1358,7 +1414,7 @@ interface HistoryRawHistory {
   business?: string;
 }
 
-interface HistoryRawItem {
+interface HistoryRawItem extends AccessFields {
   title?: string;
   show_title?: string;
   cover?: string;
@@ -1425,7 +1481,8 @@ export async function getHistory(max: number = 0, viewAt: number = 0): Promise<H
       viewAt: item.view_at ?? 0,
       progress: item.progress ?? 0,
       duration: item.duration ?? 0,
-      business: h?.business ?? ''
+      business: h?.business ?? '',
+      access: classifyAccess(item)
     });
   }
   let nextMax: number = 0;
@@ -1464,6 +1521,7 @@ export interface FavVideo {
   author: string;
   duration: string;
   play: number;
+  access: number;
 }
 
 export interface FavVideoPage {
@@ -1505,7 +1563,7 @@ interface FavCntRaw {
   danmaku?: number;
 }
 
-interface FavMediaRaw {
+interface FavMediaRaw extends AccessFields {
   id?: number;
   type?: number;
   title?: string;
@@ -1597,7 +1655,8 @@ export async function getFavVideos(mediaId: number, page: number = 1): Promise<F
       cover: normalizeUrl(item.cover ?? ''),
       author: item.upper?.name ?? '',
       duration: (item.duration ?? 0) > 0 ? formatDurationSec(item.duration ?? 0) : '',
-      play: item.cnt_info?.play ?? 0
+      play: item.cnt_info?.play ?? 0,
+      access: classifyAccess(item)
     });
   }
   return {

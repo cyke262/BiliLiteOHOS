@@ -29,6 +29,7 @@ import {
 import { formatCount, formatDurationSec, formatHistoryTime } from '../common/Formatters';
 import { ArrayDataSource } from '../common/ArrayDataSource';
 import { imageThumb } from '../common/ImageUrl';
+import { AccessBadge } from './AccessBadge';
 
 @Component
 export struct MineTab {
@@ -815,6 +816,10 @@ export struct MineTab {
               .borderRadius(12)
               .objectFit(ImageFit.Cover)
               .backgroundColor(this.cardAlt)
+            if (item.access !== 0) {
+              AccessBadge({ access: item.access })
+                .position({ left: 6, top: 6 })
+            }
             if (item.duration.length > 0) {
               Text(item.duration)
                 .fontSize(10)
@@ -859,7 +864,12 @@ export struct MineTab {
         .onClick((): void => {
           router.pushUrl({
             url: 'pages/VideoPage',
-            params: { bvid: item.bvid, cover: item.cover, title: item.title }
+            params: {
+          bvid: item.bvid,
+          cover: item.cover,
+          title: item.title,
+          access: String(item.access)
+        }
           });
         })
       }
@@ -1120,6 +1130,10 @@ export struct MineTab {
           .height(84)
           .objectFit(ImageFit.Cover)
           .backgroundColor(this.cardAlt)
+        if (item.access !== 0) {
+          AccessBadge({ access: item.access })
+            .position({ left: 6, top: 6 })
+        }
         if (item.duration > 0) {
           Text(formatDurationSec(item.duration))
             .fontSize(10)
@@ -1191,7 +1205,8 @@ export struct MineTab {
           cid: String(item.cid),
           page: String(item.page),
           cover: item.cover,
-          title: item.title
+          title: item.title,
+          access: String(item.access)
         }
       });
     })
@@ -1434,6 +1449,10 @@ export struct MineTab {
           .height(84)
           .objectFit(ImageFit.Cover)
           .backgroundColor(this.cardAlt)
+        if (item.access !== 0) {
+          AccessBadge({ access: item.access })
+            .position({ left: 6, top: 6 })
+        }
         if (item.duration.length > 0) {
           Text(item.duration)
             .fontSize(10)
@@ -1482,7 +1501,12 @@ export struct MineTab {
     .onClick((): void => {
       router.pushUrl({
         url: 'pages/VideoPage',
-        params: { bvid: item.bvid, cover: item.cover, title: item.title }
+        params: {
+          bvid: item.bvid,
+          cover: item.cover,
+          title: item.title,
+          access: String(item.access)
+        }
       });
     })
   }

@@ -7,6 +7,7 @@ import { Blacklist } from '../common/Blacklist';
 import { formatPublishDate } from '../common/Formatters';
 import { ArrayDataSource } from '../common/ArrayDataSource';
 import { imageThumb } from '../common/ImageUrl';
+import { AccessBadge } from '../components/AccessBadge';
 
 @Entry
 @Component
@@ -204,6 +205,10 @@ struct UpPage {
           .borderRadius(14)
           .objectFit(ImageFit.Cover)
           .backgroundColor(this.cardAlt)
+        if (item.access !== 0) {
+          AccessBadge({ access: item.access })
+            .position({ left: 6, top: 6 })
+        }
         Text(item.duration)
           .fontSize(10)
           .fontWeight(FontWeight.Medium)
@@ -254,7 +259,7 @@ struct UpPage {
     .onClick((): void => {
       router.pushUrl({
         url: 'pages/VideoPage',
-        params: { bvid: item.bvid, cover: item.pic, title: item.title }
+        params: { bvid: item.bvid, cover: item.pic, title: item.title, access: String(item.access) }
       });
     })
   }

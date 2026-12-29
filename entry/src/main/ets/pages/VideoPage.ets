@@ -15,6 +15,7 @@ import { MediaSession } from '../common/MediaSession';
 import { formatDurationSec, formatPublishDateTime } from '../common/Formatters';
 import { ChevronLeftIcon, ChevronRightIcon, ClockIcon, PersonIcon } from '../common/AppIcons';
 import { imageThumb } from '../common/ImageUrl';
+import { AccessBadge } from '../components/AccessBadge';
 
 const QUALITY_LIST: number[] = [64, 32, 16];
 const HIDE_DELAY_MS: number = 3200;
@@ -87,6 +88,8 @@ struct VideoPage {
   @State bottomInset: number = 0;
   // 待播状态显示视频封面；开始播放后才揭掉封面露出播放器画面
   @State showCover: boolean = true;
+  // 视频类型标识：0 普通、1 充电专属、2 大会员专享、3 付费视频
+  @State accessType: number = 0;
 
   private controller: XComponentController = new XComponentController();
   private avPlayer: media.AVPlayer | null = null;
@@ -151,6 +154,7 @@ struct VideoPage {
     this.routePage = Number(params?.page ?? '0');
     this.routePic = params?.cover ?? '';
     this.routeTitle = params?.title ?? '';
+    this.accessType = Number(params?.access ?? '0');
     if (this.bvid.length === 0) {
       this.errorMsg = '缺少 BV 号';
       this.loading = false;
@@ -712,6 +716,7 @@ struct VideoPage {
       if (this.detail.title.length > 0) {
         this.routeTitle = this.detail.title;
       }
+      this.accessType = this.detail.access;
       console.info('BiliLite', `[perf] video-info ${Date.now() - loadStartAt}ms bvid=${this.bvid}`);
       this.blocked = this.detail.ownerMid > 0 && Blacklist.contains(this.detail.ownerMid);
       void this.loadFollowState(this.detail.ownerMid);
@@ -971,6 +976,7 @@ struct VideoPage {
     this.bvid = ep.bvid;
     this.routePic = ep.cover;
     this.routeTitle = ep.title;
+    this.accessType = 0;
     this.releasePlayer();
     void this.proxy.stop();
     this.beginPlayFlow('season');
@@ -1519,6 +1525,9 @@ struct VideoPage {
         .fontWeight(FontWeight.Bold)
         .fontColor(this.text)
         .width('100%')
+      if (this.accessType !== 0) {
+        AccessBadge({ access: this.accessType, large: true })
+      }
       Row({ space: 8 }) {
         Row({ space: 10 }) {
           if ((this.detail?.ownerFace ?? '').length > 0) {
